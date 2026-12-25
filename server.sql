@@ -1,0 +1,28 @@
+-- 관리자 저장용 서버(Supabase) 구조. <설정코드해시>에는 처음 비밀번호를 정할 때 쓸 코드의 bcrypt 값을 넣습니다.
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists muksang;
+revoke all on schema muksang from public;
+create table muksang.cfg(id int primary key default 1 check(id=1), pw text, setup text, fails int not null default 0, locked timestamptz);
+create table muksang.sess(h text primary key, made timestamptz not null default now());
+create table muksang.data(id int primary key default 1 check(id=1), rev int not null default 0, body text not null default '');
+create table muksang.files(id text primary key, body text not null, made timestamptz not null default now());
+alter table muksang.cfg enable row level security;
+alter table muksang.sess enable row level security;
+alter table muksang.data enable row level security;
+alter table muksang.files enable row level security;
+insert into muksang.cfg(setup) values('<설정코드해시>');
+insert into muksang.data default values;
+create function muksang.ok(t text) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from muksang.sess where h=encode(extensions.digest(t,'sha256'),'hex')) $$;
+create function muksang.open() returns text language plpgsql security definer set search_path='' as $$ declare t text:=encode(extensions.gen_random_bytes(24),'hex'); begin insert into muksang.sess(h) values(encode(extensions.digest(t,'sha256'),'hex')); return t; end $$;
+create function public.mk_get() returns json language sql stable security definer set search_path='' as $$ select json_build_object('rev',rev,'body',body) from muksang.data $$;
+create function public.mk_file(p_id text) returns text language sql stable security definer set search_path='' as $$ select body from muksang.files where id=p_id $$;
+create function public.mk_files() returns json language sql stable security definer set search_path='' as $$ select coalesce(json_agg(id),'[]') from muksang.files $$;
+create function public.mk_setup(p_code text,p_new text) returns json language plpgsql security definer set search_path='' as $$ declare c muksang.cfg; begin select * into c from muksang.cfg for update; if c.setup is null or extensions.crypt(p_code,c.setup)<>c.setup then return json_build_object('ok',false); end if; if length(p_new)<6 then return json_build_object('ok',false,'short',true); end if; update muksang.cfg set pw=extensions.crypt(p_new,extensions.gen_salt('bf',10)),setup=null,fails=0,locked=null where id=1; return json_build_object('ok',true,'t',muksang.open()); end $$;
+create function public.mk_login(p_pw text) returns json language plpgsql security definer set search_path='' as $$ declare c muksang.cfg; begin select * into c from muksang.cfg for update; if c.pw is null then return json_build_object('ok',false,'none',true); end if; if c.locked>now() then return json_build_object('ok',false,'locked',true); end if; if extensions.crypt(p_pw,c.pw)=c.pw then update muksang.cfg set fails=0,locked=null where id=1; return json_build_object('ok',true,'t',muksang.open()); end if; update muksang.cfg set fails=case when c.fails>=9 then 0 else c.fails+1 end,locked=case when c.fails>=9 then now()+interval '10 minutes' end where id=1; return json_build_object('ok',false); end $$;
+create function public.mk_check(p_t text) returns boolean language sql stable security definer set search_path='' as $$ select muksang.ok(p_t) $$;
+create function public.mk_change(p_t text,p_new text) returns json language plpgsql security definer set search_path='' as $$ begin if not muksang.ok(p_t) then return json_build_object('ok',false,'auth',true); end if; if length(p_new)<6 then return json_build_object('ok',false,'short',true); end if; update muksang.cfg set pw=extensions.crypt(p_new,extensions.gen_salt('bf',10)) where id=1; delete from muksang.sess where true; return json_build_object('ok',true,'t',muksang.open()); end $$;
+create function public.mk_out(p_t text) returns void language sql security definer set search_path='' as $$ delete from muksang.sess where h=encode(extensions.digest(p_t,'sha256'),'hex') $$;
+create function public.mk_put(p_t text,p_id text,p_body text) returns json language plpgsql security definer set search_path='' as $$ begin if not muksang.ok(p_t) then return json_build_object('ok',false,'auth',true); end if; if p_id !~ '^[0-9a-f]{16}$' or length(p_body)>8000000 then return json_build_object('ok',false,'big',true); end if; insert into muksang.files(id,body) values(p_id,p_body); return json_build_object('ok',true); end $$;
+create function public.mk_save(p_t text,p_rev int,p_body text,p_drop text[] default '{}') returns json language plpgsql security definer set search_path='' as $$ declare r int; begin if not muksang.ok(p_t) then return json_build_object('ok',false,'auth',true); end if; update muksang.data set rev=rev+1,body=p_body where rev=p_rev returning rev into r; if r is null then return json_build_object('ok',false,'conflict',true); end if; delete from muksang.files where id=any(p_drop); return json_build_object('ok',true,'rev',r); end $$;
+revoke all on all functions in schema muksang from public;
+grant execute on function public.mk_get(),public.mk_file(text),public.mk_files(),public.mk_setup(text,text),public.mk_login(text),public.mk_check(text),public.mk_change(text,text),public.mk_out(text),public.mk_put(text,text,text),public.mk_save(text,int,text,text[]) to anon;

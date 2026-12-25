@@ -1,5 +1,5 @@
 {
-const REPO='shepherdsdesk/muksang',API='https://api.github.com/repos/'+REPO;
+const SB='https://tcennjncooxewxvpgkjk.supabase.co/rest/v1/rpc/',PK='sb_publishable_xgeVrQt2Ghm1iOrWHTluVg_Hp7-G7Nq'; // 공개해도 되는 연결 주소입니다. 고치려면 비밀번호가 필요합니다.
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
 const dt=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -14,8 +14,10 @@ const hex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
 const dec=async b=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},KEY,b.slice(12));
 const enc=async b=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,b)),o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o};
 const unpack=async b=>JSON.parse(new TextDecoder().decode(await dec(b)));
+const rpc=async(f,a={},ms=60000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(SB+f,{method:'POST',cache:'no-store',signal:c.signal,headers:{apikey:PK,'Content-Type':'application/json'},body:JSON.stringify(a)});if(!r.ok)throw{status:r.status};return r.status===204?null:await r.json()}finally{clearTimeout(t)}};
+const un64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0)).buffer;
 const bin=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw{status:r.status};return r.arrayBuffer()};
-const urls=new Map(),picUrl=air=>{const p=DB.pages[air];if(!urls.has(p.f))urls.set(p.f,bin(`d/${p.f}.bin`).then(dec).then(b=>URL.createObjectURL(new Blob([b],{type:p.type}))).catch(e=>{urls.delete(p.f);throw e}));return urls.get(p.f)};
+const urls=new Map(),picUrl=air=>{const p=DB.pages[air];if(!urls.has(p.f))urls.set(p.f,bin(`d/${p.f}.bin`).catch(async()=>{const t=await rpc('mk_file',{p_id:p.f});if(!t)throw Error('no file');return un64(t)}).then(dec).then(b=>URL.createObjectURL(new Blob([b],{type:p.type}))).catch(e=>{urls.delete(p.f);throw e}));return urls.get(p.f)};
 const see=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){see.unobserve(e.target);picUrl(e.target.dataset.air).then(u=>e.target.src=u).catch(()=>e.target.alt='이미지를 불러오지 못했습니다. 새로 고쳐 주세요.')}},{rootMargin:'400px'});
 
 let DB,names,weeks,admin=false,tok=null,readRows=[],list=[],at=0,st={tab:'p',name:null,week:null};
@@ -77,42 +79,44 @@ $('q').onkeydown=e=>{const h=hits();if(e.key==='Enter'&&!e.isComposing&&h[0]){st
 $('zm').onclick=()=>big(!$('v').classList.contains('big'));$('cl').onclick=()=>$('dlg').close();$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
 $('dlg').onkeydown=e=>{if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)};
 
-/* 깃허브 저장: 최신 자료를 받아 고친 뒤 한 번에 올립니다. */
-const gh=async(p,o={})=>{const r=await fetch(API+p,{cache:'no-store',...o,headers:{Authorization:'Bearer '+tok,Accept:o.raw?'application/vnd.github.raw+json':'application/vnd.github+json'}});if(!r.ok)throw{status:r.status};return o.raw?r.arrayBuffer():r.json()};
+/* 저장: 최신 자료를 받아 고친 뒤 올립니다. 그사이 다른 곳에서 고쳤으면 다시 받아 한 번 더 합니다. */
 const b64=u=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=no;f.readAsDataURL(new Blob([u]))});
-const latest=async()=>unpack(await gh('/contents/d/data.bin?ref=main',{raw:true}));
-const post=(p,b,m='POST')=>gh(p,{method:m,body:JSON.stringify(b)});
-const blob=async u=>(await post('/git/blobs',{content:await b64(u),encoding:'base64'})).sha;
-async function commit(fn,msg,files=[]){
+const saved=()=>bin('d/data.bin?v='+Math.floor(Date.now()/60000),{cache:'no-store'}).then(unpack);
+async function latest(ms){const r=await rpc('mk_get',{},ms);return{rev:r.rev,d:r.body?await unpack(un64(r.body)):await saved()}}
+const must=r=>{if(!r.ok)throw{status:r.auth?401:r.big?413:500};return r};
+async function commit(fn){
   for(let n=0;;n++){
-    const ref=(await gh('/git/ref/heads/main')).object.sha,base=(await gh('/git/commits/'+ref)).tree.sha;
-    const d=await unpack(await gh('/contents/d/data.bin?ref='+ref,{raw:true})),old=new Set(Object.values(d.pages).map(p=>p.f));fn(d);const keep=new Set(Object.values(d.pages).map(p=>p.f));
-    const tree=[...files,{path:'d/data.bin',sha:await blob(await enc(new TextEncoder().encode(JSON.stringify(d))))}].map(f=>({path:f.path,mode:'100644',type:'blob',sha:f.sha}));
-    for(const f of old)if(!keep.has(f))tree.push({path:`d/${f}.bin`,mode:'100644',type:'blob',sha:null});
-    const t=await post('/git/trees',{base_tree:base,tree}),c=await post('/git/commits',{message:msg,tree:t.sha,parents:[ref]});
-    try{await post('/git/refs/heads/main',{sha:c.sha},'PATCH')}catch(e){if(e.status===422&&n<2)continue;throw e}
-    DB=d;return}
+    const{rev,d}=await latest(),old=new Set(Object.values(d.pages).map(p=>p.f));fn(d);const keep=new Set(Object.values(d.pages).map(p=>p.f));
+    const r=await rpc('mk_save',{p_t:tok,p_rev:rev,p_body:await b64(await enc(new TextEncoder().encode(JSON.stringify(d)))),p_drop:[...old].filter(f=>!keep.has(f))});
+    if(r.conflict&&n<3)continue;must(r);DB=d;return}
 }
 const newF=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
-async function upPic(b){const buf=await b.arrayBuffer(),f=newF(),sha=await blob(await enc(buf));urls.set(f,Promise.resolve(URL.createObjectURL(b)));return{f,type:b.type,path:`d/${f}.bin`,sha}}
+async function upPic(b){const buf=await b.arrayBuffer(),f=newF();must(await rpc('mk_put',{p_t:tok,p_id:f,p_body:await b64(await enc(buf))}));urls.set(f,Promise.resolve(URL.createObjectURL(b)));return{f,type:b.type}}
 
 /* 관리자 */
-const say=(i,t)=>$(i).textContent=t,why=e=>({401:'관리자 열쇠가 맞지 않거나 기간이 끝났습니다. 새로 만들어 주세요.',403:'권한이 없거나 잠시 사용이 많았습니다. 열쇠의 쓰기 권한을 확인하고 몇 분 뒤 다시 해 주세요.',404:'이 저장소를 고칠 수 없는 열쇠입니다.',429:'사용이 많아 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.'})[e?.status]||'저장하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.';
-const LIVE='저장했습니다. 다른 분들 화면에는 1~2분 뒤에 나옵니다.';
+const say=(i,t)=>$(i).textContent=t,why=e=>({401:'로그인이 풀렸습니다. 관리자 나가기를 누르고 비밀번호로 다시 들어가 주세요.',413:'파일이 너무 큽니다. 더 작은 이미지로 해 주세요.'})[e?.status]||'서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.';
+const LIVE='저장했습니다. 다른 분들은 새로 고치면 바로 보입니다.';
 let working=false;
 const busy=async(b,s,f)=>{if(working)return say(s,'앞의 작업이 끝난 뒤 다시 눌러 주세요.');working=b.disabled=true;try{await f()}catch(e){console.error(e);say(s,why(e))}working=b.disabled=false};
 addEventListener('beforeunload',e=>{if(working)e.preventDefault()});
-async function enter(t){tok=t;const r=await gh('');if(!r.permissions?.push){tok=null;throw{status:404}}DB=await latest();admin=true}
-const ask=t=>{say('ts',t);$('tv').value='';$('tk').showModal()};
+async function enter(t){tok=t;if(!await rpc('mk_check',{p_t:t})){tok=null;ls.set('muksang-s',null);throw{status:401}}DB=(await latest()).d;admin=true}
+let setup=null;
+const ask=t=>{$('th').textContent=setup?'관리자 비밀번호 정하기':'관리자 비밀번호';$('tn').hidden=!setup;$('t2w').hidden=!setup;$('t2').required=!!setup;$('tv').autocomplete=$('t2').autocomplete=setup?'new-password':'current-password';$('to').textContent=setup?'정하고 들어가기':'들어가기';say('ts',t);$('tv').value=$('t2').value='';if(!$('tk').open)$('tk').showModal();$('tv').focus()};
 $('lg').onclick=async()=>{
-  if(admin){admin=false;tok=null;return show()}
-  const t=ls.get('muksang-t');if(!t)return ask('');
+  if(admin){admin=false;return show()}
+  const t=ls.get('muksang-s');if(!t)return ask('');
   $('lg').disabled=true;$('lg').textContent='여는 중';
   try{await enter(t);st.tab='a';show();scrollTo(0,0)}
-  catch(e){console.error(e);tok=null;$('lg').textContent='관리자';if([401,403,404].includes(e?.status))ask(why(e));else{$('msg').textContent='관리 화면을 열지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';scrollTo(0,0)}}
+  catch(e){console.error(e);$('lg').textContent='관리자';if(e?.status===401)ask('다시 비밀번호를 넣어 주세요.');else{$('msg').textContent='관리 화면을 열지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';scrollTo(0,0)}}
   $('lg').disabled=false};
+$('tf').onsubmit=e=>{e.preventDefault();busy($('to'),'ts',async()=>{
+  const p=$('tv').value;if(setup){if(p.length<6)return say('ts','6자 이상으로 정해 주세요.');if(p!==$('t2').value)return say('ts','두 칸의 비밀번호가 다릅니다.')}
+  say('ts','확인 중입니다.');const r=setup?await rpc('mk_setup',{p_code:setup,p_new:p}):await rpc('mk_login',{p_pw:p});
+  if(!r.ok){const was=setup;setup=null;if(was)return ask('이미 사용한 링크입니다. 정해 두신 비밀번호로 들어가 주세요.');return say('ts',r.locked?'여러 번 틀려 잠시 잠겼습니다. 10분 뒤 다시 해 주세요.':r.none?'아직 비밀번호가 정해지지 않았습니다.':'비밀번호가 맞지 않습니다.')}
+  setup=null;ls.set('muksang-s',r.t);await enter(r.t);$('tv').value=$('t2').value='';$('tk').close();st.tab='a';show();scrollTo(0,0)})};
+$('ps').onclick=()=>busy($('ps'),'s5',async()=>{const p=$('p1').value;if(p.length<6)return say('s5','6자 이상으로 정해 주세요.');if(p!==$('p2').value)return say('s5','두 칸의 비밀번호가 다릅니다.');const r=must(await rpc('mk_change',{p_t:tok,p_new:p}));tok=r.t;ls.set('muksang-s',tok);$('p1').value=$('p2').value='';say('s5','바꿨습니다. 다른 기기에서는 새 비밀번호로 다시 들어가셔야 합니다.')});
+$('po').onclick=()=>busy($('po'),'s5',async()=>{await rpc('mk_out',{p_t:tok});ls.set('muksang-s',null);admin=false;tok=null;show();scrollTo(0,0)});
 $('tc').onclick=()=>$('tk').close();
-$('tf').onsubmit=e=>{e.preventDefault();busy($('to'),'ts',async()=>{const t=$('tv').value.trim();say('ts','확인 중입니다.');await enter(t);ls.set('muksang-t',t);$('tv').value='';$('tk').close();st.tab='a';show()})};
 const fill=(e,v)=>{if(document.activeElement!==e&&!e.dataset.t)e.value=v};
 const opt=x=>{const o=el('option');o.value=x;return o};
 function adm(){
@@ -124,7 +128,7 @@ function adm(){
 }
 for(const i of['mt','mv'])$(i).oninput=e=>e.target.dataset.t=1;
 $('ms').onclick=()=>busy($('ms'),'s1',async()=>{const t=$('mt').value.trim(),v=$('mv').value.trim();if(!t)return say('s1','제목을 적어 주세요.');say('s1','저장 중입니다.');await commit(d=>{d.title=t;d.ver=v},'앱 이름 변경');delete $('mt').dataset.t;delete $('mv').dataset.t;show();say('s1',LIVE)});
-$('ns').onclick=()=>busy($('ns'),'s2',async()=>{const f=$('nf').value,t=$('nt').value.trim();if(!t||t===f)return say('s2','새 이름을 적어 주세요.');if(names.includes(t))return say('s2','이미 있는 이름입니다. 일정을 옮기려면 일정에서 한 건씩 수정해 주세요.');say('s2','저장 중입니다.');let k=0;await commit(d=>{k=0;for(const r of d.rows)if(r.name===f){r.name=t;k++}},'이름 변경');if(st.name===f){st.name=t;save()}$('nt').value='';show();say('s2',`일정 ${k}건의 이름을 바꿨습니다. 다른 분들 화면에는 1~2분 뒤에 나옵니다.`)});
+$('ns').onclick=()=>busy($('ns'),'s2',async()=>{const f=$('nf').value,t=$('nt').value.trim();if(!t||t===f)return say('s2','새 이름을 적어 주세요.');if(names.includes(t))return say('s2','이미 있는 이름입니다. 일정을 옮기려면 일정에서 한 건씩 수정해 주세요.');say('s2','저장 중입니다.');let k=0;await commit(d=>{k=0;for(const r of d.rows)if(r.name===f){r.name=t;k++}},'이름 변경');if(st.name===f){st.name=t;save()}$('nt').value='';show();say('s2',`일정 ${k}건의 이름을 바꿨습니다. 다른 분들은 새로 고치면 바로 보입니다.`)});
 
 /* 일정표 붙여넣기 */
 const pickYear=(m,d,w)=>{const y=now.getFullYear();for(const Y of[y,y+1,y+2,y-1])if(DOW[new Date(Y,m-1,d).getDay()]===w)return Y};
@@ -150,7 +154,7 @@ $('sr').onclick=()=>{
 $('rc').onclick=()=>{$('rv').hidden=true;readRows=[];say('s3','저장하지 않았습니다.')};
 const idFor=(d,air)=>{const k=air.replace(/-/g,'');return d.rows.some(r=>r.id===k)?k+'-'+newF().slice(0,6):k};
 const upsert=(d,r)=>{const o=d.rows.find(q=>q.id===r.id)||(r.id?null:d.rows.find(q=>q.air===r.air)),v={name:r.name,film:r.film,time:r.time,text:r.text,air:r.air};o?Object.assign(o,v):d.rows.push({id:r.id||idFor(d,r.air),...v})};
-$('ra').onclick=()=>busy($('ra'),'rs',async()=>{const p=[...$('rl').querySelectorAll('input:checked')].map(b=>readRows[b.dataset.i]);if(!p.length)return say('rs','저장할 일정을 골라 주세요.');say('rs','저장 중입니다.');await commit(d=>p.forEach(r=>upsert(d,r)),'촬영 일정 추가');$('rv').hidden=true;$('si').value='';show();say('s3',`${p.length}건을 저장했습니다. 다른 분들 화면에는 1~2분 뒤에 나옵니다.`)});
+$('ra').onclick=()=>busy($('ra'),'rs',async()=>{const p=[...$('rl').querySelectorAll('input:checked')].map(b=>readRows[b.dataset.i]);if(!p.length)return say('rs','저장할 일정을 골라 주세요.');say('rs','저장 중입니다.');await commit(d=>p.forEach(r=>upsert(d,r)),'촬영 일정 추가');$('rv').hidden=true;$('si').value='';show();say('s3',`${p.length}건을 저장했습니다. 다른 분들은 새로 고치면 바로 보입니다.`)});
 
 /* 오늘의 양식 PDF */
 const load=src=>new Promise((ok,no)=>{if(window.pdfjsLib)return ok();const s=el('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
@@ -161,15 +165,15 @@ $('pr').onclick=()=>busy($('pr'),'s4',async()=>{
   say('s4','PDF를 여는 중입니다.');await load('pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
   const D=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,got={},files=[],miss=[];
   for(let i=1;i<=D.numPages;i++){
-    const t0=Date.now();say('s4',`${i}/${D.numPages}쪽을 올리는 중입니다. 화면을 닫지 말아 주세요.`);
+    say('s4',`${i}/${D.numPages}쪽을 올리는 중입니다. 화면을 닫지 말아 주세요.`);
     const p=await D.getPage(i),T=(await p.getTextContent()).items.map(x=>x.str).join(' ').replace(/\s+/g,' '),air=dateOf(T);if(!air){miss.push(i);continue}
     const v0=p.getViewport({scale:1}),v=p.getViewport({scale:975/v0.width}),c=el('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
     const trim=Math.abs(v0.width-334.5)<3&&Math.abs(v0.height-474)<3,o=el('canvas');o.width=c.width*(trim?.86:1);o.height=c.height*(trim?.9:1);const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(c,trim?-c.width*.07:0,trim?-c.height*.05:0);
     const q=T.match(/([가-힣]+[1-3]?[가-힣]*\s\d+:[\d:,;\-–\s]*\d)\s*[월화수목금토주]\s*(?:요\s*)?일\s*[|┃│]?\s*\d{1,2}\s*월/),x=await upPic(await jpg(o));
     files.push(x);got[air]={f:x.f,type:x.type,text:q?q[1].trim():''};c.width=o.width=0;
-    await new Promise(r=>setTimeout(r,Math.max(0,1000-(Date.now()-t0))))}
+  }
   let tx=0;if(files.length){say('s4','저장 중입니다.');await commit(d=>{tx=0;Object.assign(d.pages,got);for(const r of d.rows)if(r.text==='미정'&&got[r.air]?.text){r.text=got[r.air].text;tx++}},'묵상지 추가',files)}
-  $('pf').value='';show();say('s4',`${files.length}일 치 묵상지를 넣었습니다.`+(tx?` 미정이던 본문 ${tx}건도 채웠습니다.`:'')+(miss.length?` 날짜를 찾지 못한 쪽: ${miss.join(', ')}.`:'')+(files.length?' 다른 분들 화면에는 1~2분 뒤에 나옵니다.':''))});
+  $('pf').value='';show();say('s4',`${files.length}일 치 묵상지를 넣었습니다.`+(tx?` 미정이던 본문 ${tx}건도 채웠습니다.`:'')+(miss.length?` 날짜를 찾지 못한 쪽: ${miss.join(', ')}.`:'')+(files.length?' 다른 분들은 새로 고치면 바로 보입니다.':''))});
 
 /* 한 건 수정 */
 let cur=null;
@@ -183,12 +187,12 @@ $('ex2').onclick=()=>{if($('ex2').textContent==='삭제'){$('ex2').textContent='
 /* 시작 */
 const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,footer'))e.hidden=true;$('msg').textContent=t};
 (async()=>{
-  const h=location.hash.slice(1),k=/^[0-9a-f]{32}$/.test(h)?h:ls.get('muksang-k');if(!k)return stop('받으신 링크 전체를 눌러 열어 주세요.');
+  let old=false;const[h,sc]=location.hash.slice(1).split('.'),k=/^[0-9a-f]{32}$/.test(h)?h:ls.get('muksang-k');if(!k)return stop('받으신 링크 전체를 눌러 열어 주세요.');
   try{KEY=await crypto.subtle.importKey('raw',hex(k),'AES-GCM',false,['encrypt','decrypt']);
-    const b=await bin('d/data.bin?v='+Math.floor(Date.now()/60000),{cache:'no-store'});try{DB=await unpack(b)}catch{ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}
-    ls.set('muksang-k',k);if(h!==k)history.replaceState(null,'','#'+k)}
-  catch(e){console.error(e);return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
+    try{DB=(await latest(8000)).d}catch(e){if(e?.name==='OperationError')throw e;console.error(e);DB=await saved();old=true}
+    ls.set('muksang-k',k);if(h!==k||sc)history.replaceState(null,'','#'+k)}
+  catch(e){console.error(e);if(e?.name==='OperationError'){ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
   try{const s=JSON.parse(ls.get('muksang-v2')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
-  show()})();
+  show();ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc){setup=sc;ask('')}})();
 addEventListener('hashchange',()=>location.reload());
 }

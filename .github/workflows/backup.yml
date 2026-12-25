@@ -1,0 +1,19 @@
+name: 일정 자료 보관
+on:
+  schedule:
+    - cron: '17 18 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node backup.mjs
+      - run: |
+          git config user.name muksang-backup
+          git config user.email actions@github.com
+          git add d
+          git diff --cached --quiet || (git commit -m "일정 자료 보관" && git push)
