@@ -18,9 +18,9 @@ const bin=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw{status:r.status};
 const urls=new Map(),picUrl=air=>{const p=DB.pages[air];if(!urls.has(p.f))urls.set(p.f,bin(`d/${p.f}.bin`).then(dec).then(b=>URL.createObjectURL(new Blob([b],{type:p.type}))).catch(e=>{urls.delete(p.f);throw e}));return urls.get(p.f)};
 const see=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){see.unobserve(e.target);picUrl(e.target.dataset.air).then(u=>e.target.src=u).catch(()=>e.target.alt='이미지를 불러오지 못했습니다. 새로 고쳐 주세요.')}},{rootMargin:'400px'});
 
-let DB,names,weeks,admin=false,tok=null,readRows=[],list=[],at=0,st={tab:'p',name:'이세진',week:null};
+let DB,names,weeks,admin=false,tok=null,readRows=[],list=[],at=0,st={tab:'p',name:null,week:null};
 const calc=()=>{names=[...new Set(DB.rows.map(r=>r.name))].sort((a,b)=>a.localeCompare(b,'ko'));weeks=[...new Set(DB.rows.map(r=>r.film))].sort()};
-const save=()=>ls.set('muksang',JSON.stringify({name:st.name,tab:st.tab==='a'?'p':st.tab}));
+const save=()=>ls.set('muksang-v2',JSON.stringify({name:st.name,tab:st.tab==='a'?'p':st.tab}));
 const hits=()=>{const q=$('q').value.replace(/\s|목사님?/g,'');return names.filter(x=>x.includes(q)||cho(x).includes(q))};
 
 /* 캘린더 */
@@ -37,12 +37,12 @@ const row=(c,t='td',k)=>{const r=el('tr',null,k);c.forEach((x,i)=>{const d=el(t)
 const look=r=>{if(!DB.pages[r.air])return el('span',r.text);const b=el('button',r.text);b.type='button';b.setAttribute('aria-label',`${r.text} 묵상지 보기`);b.onclick=()=>open(list.indexOf(r));return b};
 function whole(){
   const all=[...DB.rows].sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));list=all.filter(r=>DB.pages[r.air]);
-  $('ttl').textContent='전체 일정';$('sum').textContent=`목사님 ${names.length}명, 촬영 ${all.length}건. 진한 줄은 ${st.name} 목사님 일정입니다.`;
+  $('ttl').textContent='전체 일정';$('sum').textContent=`목사님 ${names.length}명, 촬영 ${all.length}건.`+(st.name?` 진한 줄은 ${st.name} 목사님 일정입니다.`:'');
   const o=[];for(const w of weeks){const g=el('tr',null,'g'),h=el('th',fmt(w)+' 촬영');h.colSpan=4;g.append(h);o.push(g,...all.filter(r=>r.film===w).map(r=>row([r.time,r.name,look(r),fmt(r.air)],'td',r.name===st.name?'me':'')))}
   $('tbl').replaceChildren(row(['시간','목사님','본문','송출일'],'th'),...o)}
 function show(){
   calc();const A=st.tab==='a'&&admin;if(st.tab==='a'&&!admin)st.tab='p';
-  if(!names.includes(st.name))st.name=names[0];if(!weeks.includes(st.week))st.week=weeks.find(w=>w>=today)||weeks.at(-1);
+  if(!names.includes(st.name))st.name=null;if(!weeks.includes(st.week))st.week=weeks.find(w=>w>=today)||weeks.at(-1);
   $('h1').textContent=document.title=DB.title;$('ver').textContent=DB.ver;
   $('ta').hidden=!admin;$('ta').setAttribute('aria-pressed',A);$('adm').hidden=!A;for(const i of['pick','hd','cards','tbl'])$(i).hidden=A;$('tt').setAttribute('aria-pressed',st.tab==='t');$('lg').textContent=admin?'관리자 나가기':'관리자';$('msg').textContent='';
   if(A){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);$('q').hidden=true;$('none').hidden=true;return adm()}
@@ -51,6 +51,7 @@ function show(){
   $('tp').setAttribute('aria-pressed',p);$('tw').setAttribute('aria-pressed',!p);$('q').hidden=!p;$('pick').className=p?'':'w';
   $('pick').replaceChildren(...opts.map(o=>{const b=el('button',p?o:fmt(o));b.type='button';b.setAttribute('aria-pressed',o===(p?st.name:st.week));b.onclick=()=>{st[p?'name':'week']=o;save();show()};return b}));
   $('none').hidden=opts.length>0;
+  if(p&&!st.name){$('ttl').textContent='이름을 골라 주세요';$('sum').textContent='이름을 누르거나 검색하면 일정과 묵상지가 나옵니다.';$('all').hidden=$('tbl').hidden=true;$('cards').replaceChildren();return}
   const rows=DB.rows.filter(r=>p?r.name===st.name:r.film===st.week).sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));
   $('ttl').textContent=p?st.name+' 목사님':fmt(st.week)+' 촬영';
   const nx=rows.find(r=>r.film>=today);
@@ -180,7 +181,7 @@ const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,foot
     const b=await bin('d/data.bin?v='+Math.floor(Date.now()/60000),{cache:'no-store'});try{DB=await unpack(b)}catch{ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}
     ls.set('muksang-k',k);if(h!==k)history.replaceState(null,'','#'+k)}
   catch(e){console.error(e);return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
-  try{const s=JSON.parse(ls.get('muksang')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
+  try{const s=JSON.parse(ls.get('muksang-v2')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
   show();const t=ls.get('muksang-t');if(t)enter(t).then(show).catch(e=>{tok=null;if(e?.status===401)ls.set('muksang-t',null)})})();
 addEventListener('hashchange',()=>location.reload());
 }
