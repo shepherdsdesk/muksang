@@ -225,6 +225,6 @@ const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,foot
     ls.set('muksang-k',k);if(h!==k||sc)history.replaceState(null,'','#'+k)}
   catch(e){console.error(e);if(e?.name==='OperationError'){ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
   try{const s=JSON.parse(ls.get('muksang-v2')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
-  show();ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{}); // 아직 비밀번호를 정하지 않았을 때만 창을 띄웁니다})();
+  show();ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});})();
 addEventListener('hashchange',()=>location.reload());
 }
