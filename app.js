@@ -20,7 +20,7 @@ const bin=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw{status:r.status};
 const urls=new Map(),picUrl=air=>{const p=DB.pages[air];if(!urls.has(p.f))urls.set(p.f,bin(`d/${p.f}.bin`).catch(async()=>{const t=await rpc('mk_file',{p_id:p.f});if(!t)throw Error('no file');return un64(t)}).then(dec).then(b=>URL.createObjectURL(new Blob([b],{type:p.type}))).catch(e=>{urls.delete(p.f);throw e}));return urls.get(p.f)};
 const see=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){see.unobserve(e.target);picUrl(e.target.dataset.air).then(u=>e.target.src=u).catch(()=>e.target.alt='이미지를 불러오지 못했습니다. 새로 고쳐 주세요.')}},{rootMargin:'400px'});
 
-let DB,names,weeks,admin=false,tok=null,readRows=[],list=[],at=0,st={tab:'p',name:null,week:null};
+let working=false,DB,names,weeks,admin=false,tok=null,readRows=[],list=[],at=0,st={tab:'p',name:null,week:null};
 const calc=()=>{names=[...new Set(DB.rows.map(r=>r.name))].sort((a,b)=>a.localeCompare(b,'ko'));weeks=[...new Set(DB.rows.map(r=>r.film))].sort()};
 const save=()=>ls.set('muksang-v2',JSON.stringify({name:st.name,tab:st.tab==='a'?'p':st.tab}));
 const hits=()=>{const q=$('q').value.replace(/\s|목사님?/g,'');return names.filter(x=>x.includes(q)||cho(x).includes(q))};
@@ -33,6 +33,26 @@ const esc=x=>x.replace(/\\/g,'\\\\').replace(/[,;]/g,'\\$&').replace(/\n/g,'\\n'
 const fold=l=>{let o='',b=0;for(const c of l){const k=new TextEncoder().encode(c).length;if(b+k>73){o+='\r\n ';b=1}o+=c;b+=k}return o};
 const ics=rs=>{const t=new Date().toISOString().replace(/[-:]|\.\d+/g,'');return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//muksang//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH',...rs.flatMap(r=>['BEGIN:VEVENT',`UID:${r.id}@muksang`,'DTSTAMP:'+t,'DTSTART:'+utc(r,0),'DTEND:'+utc(r,1),'SUMMARY:'+esc(ttl(r)),'DESCRIPTION:'+esc(memo(r)),'END:VEVENT']),'END:VCALENDAR',''].map(fold).join('\r\n')};
 function put(rs,name){const a=el('a'),u=URL.createObjectURL(new Blob([ics(rs)],{type:'text/calendar'}));a.href=u;a.download=name+'.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('msg').textContent='캘린더 파일을 받았습니다. 파일을 열면 캘린더에 추가할 수 있습니다. 카카오톡 안에서 받아지지 않으면 사파리나 크롬으로 열어 주세요.'}
+
+/* 원고 메일: 파일을 구글 발송기로 넘기면 정해진 주소로 보냅니다. */
+const EXT=/\.(docx?|hwpx?|pdf|txt|rtf|pages)$/i;let mf=null;
+const size=n=>n<1048576?Math.max(1,Math.round(n/1024))+'KB':(n/1048576).toFixed(1)+'MB';
+const pickFile=f=>{mf=null;$('mn').textContent='파일을 여기에 끌어다 놓거나 눌러서 고르세요';if(!f)return;if(!EXT.test(f.name))return $('mm').textContent='워드, 한글, PDF 파일만 보낼 수 있습니다.';if(f.size>15*1048576)return $('mm').textContent='15MB가 넘는 파일은 보낼 수 없습니다.';if(!f.size)return $('mm').textContent='빈 파일입니다.';mf=f;$('mb').disabled=false;$('mb').textContent='메일 보내기';$('mn').textContent=`${f.name} (${size(f.size)})`;$('mm').textContent=''};
+const mailSub=()=>{const r=DB.rows.find(x=>x.id===$('mr').value);return r?`매일의 묵상 원고 - ${r.name} 목사, ${r.text} (${fmt(r.air)} 송출)`:`매일의 묵상 원고 - ${st.name} 목사`};
+function mail(){const rs=DB.rows.filter(r=>r.name===st.name).sort((a,b)=>a.film.localeCompare(b.film)),n=rs.find(r=>r.film>=today);
+  $('mr').replaceChildren(...rs.map(r=>{const o=el('option',`${fmt(r.film)} 촬영, ${r.text}`);o.value=r.id;return o}));if(n)$('mr').value=n.id;$('mto').textContent=`받는 곳: ${DB.mail.to}`;$('ms1').value=mailSub();$('mre').value=ls.get('muksang-reply')||'';$('mb').disabled=false;$('mb').textContent='메일 보내기';$('mfi').value='';$('mm').textContent='';pickFile(null);$('md').showModal()}
+$('mr').onchange=()=>$('ms1').value=mailSub();$('mo').onclick=mail;$('mc').onclick=()=>$('md').close();
+$('mfi').onchange=e=>pickFile(e.target.files[0]);
+for(const t of['dragenter','dragover'])$('dz').addEventListener(t,e=>{e.preventDefault();$('dz').classList.add('on')});
+for(const t of['dragleave','drop'])$('dz').addEventListener(t,e=>{e.preventDefault();$('dz').classList.remove('on')});
+$('dz').addEventListener('drop',e=>{const f=e.dataTransfer.files;if(f.length>1)$('mm').textContent='';pickFile(f[0]);if(f.length>1&&mf)$('mm').textContent='한 번에 한 파일만 보냅니다. 첫 번째 파일을 골랐습니다.'});
+for(const t of['dragover','drop'])addEventListener(t,e=>{if($('md').open)e.preventDefault()});
+$('mfo').onsubmit=async e=>{e.preventDefault();if($('mb').disabled)return;if(!mf)return $('mm').textContent='보낼 파일을 먼저 넣어 주세요.';
+  const reply=$('mre').value.trim();$('mb').disabled=true;$('mb').textContent='보내는 중';$('mm').textContent='';working=true;
+  try{const data=await b64(await mf.arrayBuffer()),q=await fetch(DB.mail.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({name:mf.name,type:mf.type||'application/octet-stream',data,subject:$('ms1').value.trim(),from:st.name+' 목사',reply})}),j=await q.json();
+    if(!j.ok)throw j;ls.set('muksang-reply',reply||null);const n=mf.name;pickFile(null);$('mfi').value='';$('mb').textContent='보냈습니다';$('mm').textContent=`${n} 파일을 ${DB.mail.to}(으)로 보냈습니다.`}
+  catch(x){console.error(x);$('mb').disabled=false;$('mb').textContent='메일 보내기';$('mm').textContent=x?.quota?'오늘 보낼 수 있는 메일 수를 넘었습니다. 내일 다시 보내 주세요.':'보냈다는 확인을 받지 못했습니다. 다시 보내기 전에 받는 분께 도착했는지 확인해 주세요.'}
+  working=false};
 
 /* 화면 */
 const row=(c,t='td',k)=>{const r=el('tr',null,k);c.forEach((x,i)=>{const d=el(t);if(x instanceof Node)d.append(x);else{d.textContent=x;if(/\d+월|:\d\d ~|^[가-힣]{2,4}$/.test(x))d.className='n'}r.append(d)});return r};
@@ -48,8 +68,8 @@ function show(){
   $('h1').textContent=document.title=DB.title;$('ver').textContent=DB.ver;
   $('ta').hidden=!admin;$('ta').setAttribute('aria-pressed',A);$('adm').hidden=!A;for(const i of['pick','hd','cards','tbl'])$(i).hidden=A;$('tt').setAttribute('aria-pressed',st.tab==='t');$('lg').textContent=admin?'관리자 나가기':'관리자';$('msg').textContent='';
   if(A){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);$('q').hidden=true;$('none').hidden=true;return adm()}
-  if(st.tab==='t'){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);for(const i of['q','none','pick','cards','all'])$(i).hidden=true;return whole()}
-  const p=st.tab==='p',opts=p?hits():weeks;
+  if(st.tab==='t'){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);for(const i of['q','none','pick','cards','all','mo'])$(i).hidden=true;return whole()}
+  const p=st.tab==='p',opts=p?hits():weeks;$('mo').hidden=!(p&&st.name&&DB.mail?.url);
   $('tp').setAttribute('aria-pressed',p);$('tw').setAttribute('aria-pressed',!p);$('q').hidden=!p;$('pick').className=p?'':'w';
   $('pick').replaceChildren(...opts.map(o=>{const b=el('button',p?o:fmt(o));b.type='button';b.setAttribute('aria-pressed',o===(p?st.name:st.week));b.onclick=()=>{st[p?'name':'week']=o;save();show()};return b}));
   $('none').hidden=opts.length>0;
@@ -96,7 +116,6 @@ async function upPic(b){const buf=await b.arrayBuffer(),f=newF();must(await rpc(
 /* 관리자 */
 const say=(i,t)=>$(i).textContent=t,why=e=>({401:'로그인이 풀렸습니다. 관리자 나가기를 누르고 비밀번호로 다시 들어가 주세요.',413:'파일이 너무 큽니다. 더 작은 이미지로 해 주세요.'})[e?.status]||'서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.';
 const LIVE='저장했습니다. 다른 분들은 새로 고치면 바로 보입니다.';
-let working=false;
 const busy=async(b,s,f)=>{if(working)return say(s,'앞의 작업이 끝난 뒤 다시 눌러 주세요.');working=b.disabled=true;try{await f()}catch(e){console.error(e);say(s,why(e))}working=b.disabled=false};
 addEventListener('beforeunload',e=>{if(working)e.preventDefault()});
 async function enter(t){tok=t;if(!await rpc('mk_check',{p_t:t})){tok=null;ls.set('muksang-s',null);throw{status:401}}DB=(await latest()).d;admin=true}
@@ -120,14 +139,15 @@ $('tc').onclick=()=>$('tk').close();
 const fill=(e,v)=>{if(document.activeElement!==e&&!e.dataset.t)e.value=v};
 const opt=x=>{const o=el('option');o.value=x;return o};
 function adm(){
-  fill($('mt'),DB.title);fill($('mv'),DB.ver);
+  fill($('mu'),DB.mail?.url||'');fill($('ma'),DB.mail?.to||'');fill($('mt'),DB.title);fill($('mv'),DB.ver);
   const f=$('nf').value;$('nf').replaceChildren(...names.map(x=>el('option',x)));if(names.includes(f))$('nf').value=f;
   const has=new Set(DB.rows.map(r=>r.air)),gap=Object.keys(DB.pages).filter(a=>!has.has(a)).sort();
   $('gp').textContent=gap.length?`묵상지는 있는데 담당 목사님이 없는 날이 ${gap.length}일 있습니다.`:'묵상지가 있는 날은 모두 담당 목사님이 정해져 있습니다.';
   $('gl').hidden=!gap.length;$('gl').replaceChildren(...gap.map(a=>{const d=el('div'),b=el('button','배정');b.type='button';b.onclick=()=>edit({air:a,text:DB.pages[a].text});d.append(el('span',fmt(a)),el('span',DB.pages[a].text),b);return d}));
 }
-for(const i of['mt','mv'])$(i).oninput=e=>e.target.dataset.t=1;
+for(const i of['mt','mv','mu','ma'])$(i).oninput=e=>e.target.dataset.t=1;
 $('ms').onclick=()=>busy($('ms'),'s1',async()=>{const t=$('mt').value.trim(),v=$('mv').value.trim();if(!t)return say('s1','제목을 적어 주세요.');say('s1','저장 중입니다.');await commit(d=>{d.title=t;d.ver=v},'앱 이름 변경');delete $('mt').dataset.t;delete $('mv').dataset.t;show();say('s1',LIVE)});
+$('mx').onclick=()=>busy($('mx'),'s6',async()=>{const u=$('mu').value.trim(),t=$('ma').value.trim();if(u&&!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u))return say('s6','발송기 주소는 https://script.google.com/macros/s/ 로 시작해 /exec 로 끝나야 합니다.');if(u&&!/^\S+@\S+\.\S+$/.test(t))return say('s6','받는 메일 주소를 적어 주세요.');say('s6','저장 중입니다.');await commit(d=>{if(u)d.mail={url:u,to:t};else delete d.mail});delete $('mu').dataset.t;delete $('ma').dataset.t;show();say('s6',u?'저장했습니다. 목사님별 화면에 원고 메일 버튼이 나옵니다.':'원고 메일 버튼을 껐습니다.')});
 $('ns').onclick=()=>busy($('ns'),'s2',async()=>{const f=$('nf').value,t=$('nt').value.trim();if(!t||t===f)return say('s2','새 이름을 적어 주세요.');if(names.includes(t))return say('s2','이미 있는 이름입니다. 일정을 옮기려면 일정에서 한 건씩 수정해 주세요.');say('s2','저장 중입니다.');let k=0;await commit(d=>{k=0;for(const r of d.rows)if(r.name===f){r.name=t;k++}},'이름 변경');if(st.name===f){st.name=t;save()}$('nt').value='';show();say('s2',`일정 ${k}건의 이름을 바꿨습니다. 다른 분들은 새로 고치면 바로 보입니다.`)});
 
 /* 일정표 붙여넣기 */

@@ -34,8 +34,8 @@ button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:va
 #adm section{border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:8px}
 #adm section.wide{grid-column:1/-1}
 #adm h2{font-size:19px}#adm p{margin:0;color:var(--sub);font-size:15px}
-#adm label,#ed label,#tk label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
-#adm input,#adm select,#ed input,#tk input{width:100%;padding:0 12px;color:var(--ink);font-size:16px}
+#adm label,#ed label,#tk label,#md label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
+#adm input,#adm select,#ed input,#tk input,#md input,#md select{width:100%;padding:0 12px;color:var(--ink);font-size:16px}
 select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
 textarea{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical}
 #adm input[type=file],#ed input[type=file]{padding:8px 12px}
@@ -47,8 +47,8 @@ textarea{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--line);b
 #adm .lst span input{margin-top:6px}
 .lst input[type=checkbox]{width:20px;min-height:20px;height:20px;margin:2px 0 0;accent-color:var(--key)}
 [hidden]{display:none!important}
-#ed,#tk{width:min(100% - 32px,440px);height:max-content;max-height:92%;margin:auto;border:1px solid var(--line);border-radius:8px;padding:20px;overflow:auto}
-#ed[open],#tk[open]{display:block}#ed::backdrop,#tk::backdrop{background:#0008}#ed form,#tk form{display:grid;gap:12px}#tk p{margin:0;font-size:15px}#tk a{color:var(--key)}#ed h2,#tk h2{font-size:20px}
+#ed,#tk,#md{width:min(100% - 32px,440px);height:max-content;max-height:92%;margin:auto;border:1px solid var(--line);border-radius:8px;padding:20px;overflow:auto}
+#ed[open],#tk[open],#md[open]{display:block}#ed::backdrop,#tk::backdrop,#md::backdrop{background:#0008}#ed form,#tk form,#md form{display:grid;gap:12px}#tk p,#md p{margin:0;font-size:15px}#md #dz{display:grid;place-content:center;min-height:120px;padding:16px;border:2px dashed var(--line);border-radius:6px;text-align:center;font-size:15px;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}#dz.on,#dz:focus-within{border-color:var(--key);background:var(--soft)}#dz input{position:absolute;opacity:0;width:1px!important;height:1px;min-height:0;padding:0}#md .say{color:var(--key)}#tk a{color:var(--key)}#ed h2,#tk h2,#md h2{font-size:20px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 </style>
 <div id="adm" hidden>
@@ -57,6 +57,7 @@ textarea{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--line);b
 <section><h2>촬영 일정표 추가</h2><p>일정표 캡처 이미지를 고르면 앱이 읽어 목록으로 보여 줍니다. 확인하신 뒤에만 저장됩니다.</p><label>일정표 이미지 (여러 장 가능)<input id="sf" type="file" accept="image/*" multiple></label><label>또는 일정표 칸을 복사해 붙여넣기<textarea id="si" rows="2"></textarea></label><p class="say" id="s3" role="status"></p><button class="act" id="sr" type="button">일정 읽기</button></section>
 <section><h2>오늘의 양식 PDF 추가</h2><p>쪽마다 적힌 날짜를 찾아 송출일에 맞춰 자동으로 넣습니다. 본문이 미정인 일정은 본문도 채웁니다.</p><label>PDF 파일<input id="pf" type="file" accept="application/pdf"></label><p class="say" id="s4" role="status"></p><button class="act" id="pr" type="button">PDF 넣기</button></section>
 <section class="wide" id="rv" hidden><h2>읽은 일정 확인</h2><p id="rs"></p><div class="lst" id="rl"></div><div class="two"><button id="rc" type="button">취소</button><button class="act" id="ra" type="button">선택한 일정 저장</button></div></section>
+<section class="wide"><h2>원고 메일</h2><label>받는 메일<input id="ma" type="email" maxlength="100"></label><label>구글 발송기 주소<input id="mu" maxlength="200"></label><p class="say" id="s6" role="status"></p><button class="act" id="mx" type="button">메일 설정 저장</button></section>
 <section class="wide"><h2>비밀번호</h2><div class="two"><label>새 비밀번호<input id="p1" type="password" autocomplete="new-password"></label><label>한 번 더<input id="p2" type="password" autocomplete="new-password"></label></div><p class="say" id="s5" role="status"></p><div class="two"><button id="po" type="button">이 기기에서 로그아웃</button><button class="act" id="ps" type="button">비밀번호 바꾸기</button></div></section>
 <section class="wide"><h2>일정 한 건 추가</h2><p id="gp"></p><div class="lst" id="gl"></div><button class="act" id="ad" type="button">새 일정 추가</button></section>
 </div>
@@ -71,15 +72,16 @@ dt{color:var(--sub)}dd{margin:0}
 .pg{display:block;width:100%;padding:0;border:0;border-top:1px solid var(--line);border-radius:0;aspect-ratio:.677;background:#fff}
 .pg img{display:block;width:100%;height:100%;object-fit:contain}
 .no{display:grid;place-content:center;text-align:center;background:var(--soft);color:var(--sub);font-size:15px}
+#mo{padding:0 14px;border-color:var(--key);color:var(--key);font-weight:600}
 #all{margin-left:auto;padding:0 14px;border-color:var(--key);color:var(--key);font-weight:600}
 #msg{margin:0 0 12px;color:var(--key)}#msg:empty{display:none}
 .cal{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding:0 12px 12px}
 .cal>*{display:grid;place-content:center;min-height:44px;padding:0 4px;border:1px solid var(--line);border-radius:6px;font-size:14px;color:var(--key);text-decoration:none;text-align:center}
 #lg{min-height:44px;border:0;background:none;color:var(--sub);text-decoration:underline;font-size:14px}
 footer{margin-top:32px;color:var(--sub);font-size:14px}
-@media(max-width:520px){#cards{grid-template-columns:1fr 1fr;gap:8px}h3{font-size:15px;padding:10px 10px 0}dl{font-size:13px;padding:6px 10px 10px;grid-template-columns:2.4em 1fr;gap:2px 6px}.no{font-size:13px}.cal{padding:0 10px 10px;gap:6px}.cal>*{font-size:13px}#all{margin-left:0;width:100%}}
+@media(max-width:520px){#cards{grid-template-columns:1fr 1fr;gap:8px}h3{font-size:15px;padding:10px 10px 0}dl{font-size:13px;padding:6px 10px 10px;grid-template-columns:2.4em 1fr;gap:2px 6px}.no{font-size:13px}.cal{padding:0 10px 10px;gap:6px}.cal>*{font-size:13px}#all{margin-left:0}#all,#mo{width:100%}}
 </style>
-<div class="head" id="hd"><h2 id="ttl"></h2><p id="sum"></p><button id="all" type="button" hidden>전체 일정 캘린더 파일로 저장</button></div><p id="msg" role="status"></p>
+<div class="head" id="hd"><h2 id="ttl"></h2><p id="sum"></p><button id="all" type="button" hidden>전체 일정 캘린더 파일로 저장</button><button id="mo" type="button" hidden>원고 메일 보내기</button></div><p id="msg" role="status"></p>
 <style>
 #tbl{width:100%;border-collapse:collapse;margin-bottom:24px;font-size:15px}
 #tbl th,#tbl td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -105,5 +107,6 @@ button:disabled{opacity:.4;cursor:default}
 </style>
 <dialog id="dlg" aria-label="묵상지 크게 보기"><div class="bar"><p id="cap"></p><button id="zm" type="button">확대</button><button id="cl" type="button">닫기</button></div><div id="v"><img id="im" alt=""></div><div class="nav"><button id="pv" type="button">이전</button><button id="nx" type="button">다음</button></div></dialog>
 <dialog id="tk" aria-labelledby="th"><form id="tf"><h2 id="th">관리자 비밀번호</h2><p id="tn" hidden>앞으로 쓰실 비밀번호를 6자 이상으로 정해 주세요. 다른 곳에서 쓰지 않는 것이 좋습니다.</p><input type="text" name="username" value="muksang-admin" autocomplete="username" hidden><label>비밀번호<input id="tv" type="password" autocomplete="current-password" required></label><label id="t2w" hidden>한 번 더<input id="t2" type="password"></label><p class="say" id="ts" role="status"></p><button class="act" type="submit" id="to">들어가기</button><button type="button" id="tc">닫기</button></form></dialog>
+<dialog id="md" aria-labelledby="mh"><form id="mfo"><h2 id="mh">원고 메일 보내기</h2><p id="mto"></p><label>일정<select id="mr"></select></label><label id="dz"><span id="mn"></span><input id="mfi" type="file" accept=".doc,.docx,.hwp,.hwpx,.pdf,.txt,.rtf,.pages"></label><label>메일 제목<input id="ms1" maxlength="150" required></label><label>답장 받을 내 메일 (선택)<input id="mre" type="email" autocomplete="email"></label><p class="say" id="mm" role="status"></p><button class="act" type="submit" id="mb">메일 보내기</button><button type="button" id="mc">닫기</button></form></dialog>
 <dialog id="ed" aria-labelledby="et"><form id="ef"><h2 id="et">일정 수정</h2><label>목사님<input id="en" list="nl" required maxlength="20"></label><datalist id="nl"></datalist><label>촬영일<input id="ed1" type="date" required></label><div class="two"><label>시작<input id="e1" type="time" required></label><label>끝<input id="e2" type="time" required></label></div><label>본문<input id="ex" maxlength="80" placeholder="미정"></label><label>송출일<input id="ea" type="date" required></label><label>묵상지 이미지 바꾸기 (선택)<input id="ei" type="file" accept="image/png,image/jpeg,image/webp"></label><p class="say" id="es" role="status"></p><button class="act" type="submit" id="eo">저장</button><div class="two"><button type="button" id="ex2">삭제</button><button type="button" id="ec">닫기</button></div></form></dialog>
-<script src="app.js?v=7"></script></body></html>
+<script src="app.js?v=8"></script></body></html>
