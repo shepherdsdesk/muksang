@@ -234,6 +234,29 @@ $('ef').onsubmit=e=>{e.preventDefault();busy($('eo'),'es',async()=>{const v=i=>$
   say('es','저장 중입니다.');const f=$('ei').files[0],x=f&&await upPic(f);await commit(d=>{upsert(d,r);if(x)d.pages[r.air]={f:x.f,type:x.type,text:r.text}},'일정 수정',x?[x]:[]);$('ed').close();show()})};
 $('ex2').onclick=()=>{if($('ex2').textContent==='삭제'){$('ex2').textContent='정말 삭제';return say('es','한 번 더 누르면 이 일정이 삭제됩니다.')}busy($('ex2'),'es',async()=>{say('es','삭제 중입니다.');await commit(d=>d.rows=d.rows.filter(r=>r.id!==cur.id),'일정 삭제');$('ed').close();show()})};
 
+/* 새벽기도 일정: 새벽기도 스케줄러의 자료를 읽어 보여 주기만 합니다. */
+const DAWN='https://firestore.googleapis.com/v1/projects/hcc-dawn-scheduler/databases/(default)/documents/years/';
+let dawn=[],dy=Math.max(2027,now.getFullYear());
+const plain=v=>v?.mapValue?Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,plain(x)])):v?.arrayValue?(v.arrayValue.values||[]).map(plain):v?.stringValue??'';
+async function dawnLoad(y){const o=[];let p='';for(let n=0;n<5;n++){const r=await fetch(`${DAWN}${y}/weeks?pageSize=100${p&&'&pageToken='+encodeURIComponent(p)}`,{cache:'no-store'});if(!r.ok)throw Error(r.status);const j=await r.json();for(const d of j.documents||[]){const k=d.name.split('/').pop();if(/^\d{4}-\d\d-\d\d$/.test(k))o.push({k,...plain({mapValue:{fields:d.fields}})})}p=j.nextPageToken||'';if(!p)break}return o.sort((a,b)=>a.k.localeCompare(b.k))}
+const plus=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)};
+function dawnDraw(){
+  const n=$('ds').value,B=$('db'),from=plus(today,-6),mk=w=>{const S=[['b','분당'],['d','대치']].filter(([c])=>w[c]&&(!n||w[c]===n));if(!S.length&&(n||!w.event))return;
+    const s=el('section');s.append(el('h3',`${fmt(w.k)} ~ ${fmt(plus(w.k,4))}`));if(w.event)s.append(el('p',w.event));
+    for(const[c,l]of S){const f=DB.rows.filter(r=>r.name===w[c]&&r.film>=w.k&&r.film<=plus(w.k,6));s.append(el('h4',`${l} ${w[c]} 목사님`));for(const r of f)s.append(el('p',`${fmt(r.film)} ${r.time} 묵상 촬영과 같은 주입니다.`,'same'));
+      const T=el('table');for(let i=0;i<5;i++){const d=w.days?.[c+'-'+i]||{},g=k=>String(d[k]??'').trim();if(!g(0)&&!g(1)&&!g(2))continue;const R=el('tr'),q=el('td',g(0)||'본문 미정');for(const k of[1,2])if(g(k))q.append(el('br'),g(k));R.append(el('td',fmt(plus(w.k,i)),'n'),q);T.append(R)}
+      T.rows.length?s.append(T):s.append(el('p','본문과 제목이 아직 없습니다.'))}
+    return s};
+  const next=dawn.filter(w=>w.k>=from).map(mk).filter(Boolean),past=dawn.filter(w=>w.k<from).map(mk).filter(Boolean);B.replaceChildren(...next,...(past.length?[el('h2','지난 일정'),...past]:[]));if(!B.children.length)B.append(el('p',n?`${dy}년에 등록된 ${n} 목사님 새벽기도 일정이 없습니다.`:`${dy}년 새벽기도 일정이 아직 없습니다.`))}
+async function dawnShow(){
+  $('dw').hidden=false;$('dt').hidden=true;document.body.classList.add('side');$('dx').focus();$('dyr').textContent=dy+'년';$('db').replaceChildren(el('p','불러오는 중입니다.'));const y=dy;
+  try{const d=await dawnLoad(y);if(y!==dy)return;dawn=d;const L=[...new Set(d.flatMap(w=>[w.b,w.d]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')),keep=$('ds').dataset.on?$('ds').value:st.tab==='p'&&st.name||'';if(keep&&!L.includes(keep))L.push(keep);
+    $('ds').replaceChildren(...['',...L].map(x=>{const o=el('option',x?x+' 목사님':'전체 목사님');o.value=x;return o}));$('ds').value=keep;dawnDraw()}
+  catch(e){console.error(e);if(y===dy)$('db').replaceChildren(el('p','새벽기도 일정을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.'))}}
+const dawnHide=()=>{$('dw').hidden=true;$('dt').hidden=false;delete $('ds').dataset.on;document.body.classList.remove('side');$('dt').focus()};
+$('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').dataset.on=1;dawnDraw()};for(const[i,n]of[['dp',-1],['dn',1]])$(i).onclick=()=>{dy+=n;dawnShow()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
+
 /* 시작 */
 const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,footer'))e.hidden=true;$('msg').textContent=t};
 (async()=>{
@@ -244,6 +267,6 @@ const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,foot
     ls.set('muksang-k',k);if(h!==k||sc)history.replaceState(null,'','#'+k)}
   catch(e){console.error(e);if(e?.name==='OperationError'){ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
   try{const s=JSON.parse(ls.get('muksang-v2')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
-  show();ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});})();
+  show();$('dt').hidden=false;ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});})();
 addEventListener('hashchange',()=>location.reload());
 }
