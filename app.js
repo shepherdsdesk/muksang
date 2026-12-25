@@ -144,20 +144,52 @@ function parse(t){
     const film=iso(new Date(Y,fm[1]-1,fm[2]));let air=iso(new Date(Y,am[1]-1,am[2]));if(air<film)air=iso(new Date(Y+1,am[1]-1,am[2]));
     ok.push({name:rest[ni].replace(/\s*목사님?$/,''),film,time:c[ti].split(/[~\-–]/).map(x=>x.trim().padStart(5,'0')).join(' ~ '),text:rest.filter((x,i)=>i!==ni).find(x=>/\d+:\d+/.test(x))||'미정',air})}
   return{ok,bad}}
-$('sr').onclick=()=>{
-  const{ok,bad}=parse($('si').value);if(!ok.length)return say('s3','일정을 찾지 못했습니다. 다섯 칸을 모두 복사했는지 확인해 주세요.');
-  readRows=ok.map(r=>{const o=DB.rows.find(q=>q.air===r.air);return{...r,kind:!o?'추가':['name','film','time','text'].every(k=>o[k]===r[k])?'같음':'변경',old:o}});
-  const c=k=>readRows.filter(r=>r.kind===k).length;say('s3',`${ok.length}건을 읽었습니다. 아래에서 확인해 주세요.`);
-  $('rs').textContent=`추가 ${c('추가')}건, 변경 ${c('변경')}건, 같음 ${c('같음')}건.`+(bad.length?` 읽지 못한 줄 ${bad.length}건: ${bad.join(' / ')}`:'');
-  $('rl').replaceChildren(...readRows.map((r,i)=>{const l=el('label'),b=el('input');b.type='checkbox';b.checked=r.kind!=='같음';b.disabled=r.kind==='같음';b.dataset.i=i;const d=el('span',`${r.name}, ${fmt(r.film)} ${r.time}, ${r.text}, 송출 ${fmt(r.air)}`);if(r.kind==='변경')d.append(el('br'),`이전: ${r.old.name}, ${fmt(r.old.film)} ${r.old.time}, ${r.old.text}`);if(!names.includes(r.name))d.append(el('br'),'처음 나오는 이름입니다.');l.append(b,el('span',r.kind),d);return l}));
-  $('rv').hidden=false;$('rv').scrollIntoView({block:'start'})};
+function review(ok,bad){
+  readRows=ok.map(r=>{const o=DB.rows.find(q=>q.air===r.air);return{...r,warn:r.warn||[],kind:!o?'추가':['name','film','time','text'].every(k=>o[k]===r[k])?'같음':'변경',old:o}});
+  const c=k=>readRows.filter(r=>r.kind===k).length,w=readRows.filter(r=>r.warn.length&&r.kind!=='같음').length;
+  $('rs').textContent=`추가 ${c('추가')}건, 변경 ${c('변경')}건, 같음 ${c('같음')}건.`+(w?` 확인이 필요한 일정이 ${w}건 있습니다. 원본과 비교해 맞으면 골라 주세요.`:'')+(bad.length?` 읽지 못한 줄 ${bad.length}건: ${bad.join(' / ')}`:'');
+  const g=r=>r.kind==='같음'?2:r.warn.length?0:1,o=[...readRows.keys()].sort((a,b)=>g(readRows[a])-g(readRows[b])||a-b);
+  $('rl').replaceChildren(...o.map(i=>{const r=readRows[i],l=el('label'),b=el('input');b.type='checkbox';b.checked=r.kind!=='같음'&&!r.warn.length;b.disabled=r.kind==='같음';b.dataset.i=i;const d=el('span',`${r.name}, ${fmt(r.film)} ${r.time}, ${r.text}, 송출 ${fmt(r.air)}`);
+    if(r.kind==='변경')d.append(el('br'),`이전: ${r.old.name}, ${fmt(r.old.film)} ${r.old.time}, ${r.old.text}`);if(!names.includes(r.name))d.append(el('br'),'처음 나오는 이름입니다.');if(r.kind!=='같음')for(const x of r.warn)d.append(el('br'),el('strong',x));
+    l.append(b,el('span',r.kind),d);
+    if(r.warn.some(x=>x.startsWith('본문'))&&r.kind!=='같음'){const t=el('input');t.value=r.text;t.maxLength=80;t.setAttribute('aria-label',r.name+' 본문 고치기');t.oninput=()=>r.text=t.value.trim()||'미정';d.append(t)}
+    return l}));
+  $('rv').hidden=false;$('rv').scrollIntoView({block:'start'})}
+const flat=t=>t.replace(/\s/g,'');
+function fromImage(rows){
+  const ok=[],bad=[];
+  for(const[text,name,film,time,air,sure]of rows){
+    const f=OCR.md(film),a=OCR.md(air),h=OCR.hm(time),w=(film.match(/[([{]\s*([월화수목금토일])/)||film.match(/\d\s*일\s*([월화수목금토일])/)||[])[1],Y=f&&(w?pickYear(f[0],f[1],w):null);
+    if(!f||!a||!h||!Y){bad.push([name,film,time,text,air].join(' '));continue}
+    const fd=iso(new Date(Y,f[0]-1,f[1]));let ad=iso(new Date(Y,a[0]-1,a[1]));if(ad<fd)ad=iso(new Date(Y+1,a[0]-1,a[1]));
+    const r={name:flat(name).replace(/목사님?$/,''),film:fd,time:h.join(' ~ '),text:text||'미정',air:ad,warn:[]},m=x=>x.slice(0,2)*60+ +x.slice(3);
+    if(!names.includes(r.name)){const n=names.map(x=>[OCR.jd(r.name,x),x]).sort((x,y)=>x[0]-y[0]);if(n[0]&&n[0][0]<=2&&n[1]?.[0]>n[0][0]){r.warn.push(`성함을 "${r.name}"으로 읽어 ${n[0][1]} 목사님으로 맞췄습니다.`);r.name=n[0][1]}else r.warn.push('성함을 확인해 주세요.')}
+    const len=m(h[1])-m(h[0]);if(len<=0||len>60)r.warn.push('시간을 확인해 주세요.');
+    const pt=DB.pages[ad]?.text;if(pt&&flat(pt)!==flat(r.text)){if(!sure||r.text==='미정')r.text=pt;else r.warn.push(`본문이 묵상지(${pt})와 다릅니다.`)}else if(!sure&&!pt)r.warn.push('본문을 확인해 주세요. 아래 칸에서 고칠 수 있습니다.');
+    ok.push(r)}
+  const c={},y={};for(const r of ok){c[r.air]=(c[r.air]||0)+1;y[r.film.slice(0,4)]=(y[r.film.slice(0,4)]||0)+1}const Y=Object.entries(y).sort((a,b)=>b[1]-a[1])[0]?.[0];
+  for(const r of ok){if(c[r.air]>1)r.warn.push('같은 송출일이 두 번 나옵니다.');if(r.film.slice(0,4)!==Y)r.warn.push('촬영일을 확인해 주세요.')}
+  return{ok,bad}}
+$('sr').onclick=()=>busy($('sr'),'s3',async()=>{
+  const fs=[...$('sf').files],t=$('si').value;let ok=[],bad=[];
+  if(!fs.length&&!t.trim())return say('s3','이미지를 고르거나 일정표를 붙여넣어 주세요.');
+  if(t.trim())({ok,bad}=parse(t));
+  if(fs.length){
+    say('s3','읽기 준비 중입니다. 처음에는 조금 걸립니다.');const base=new URL('ocr/',location.href.split('#')[0]).href;
+    try{await load('ocr/tesseract.min.js','Tesseract');await load('ocr/ocr.js?v=1','OCR_READY')}catch{return say('s3','읽기 기능을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.')}
+    const all=[],no=[];for(const[i,f]of fs.entries()){const u=URL.createObjectURL(f),im=new Image();im.src=u;let rows=null;try{await im.decode();rows=await OCR.read(im,base,(a,b)=>say('s3',`${fs.length}장 중 ${i+1}번째 이미지, ${b}줄 중 ${a}줄을 읽었습니다.`))}catch(e){console.error(e)}URL.revokeObjectURL(u);rows?.length?all.push(...rows):no.push(i+1)}
+    const g=fromImage(all);ok.push(...g.ok);bad.push(...g.bad);
+    if(no.length&&!ok.length)return say('s3','표를 찾지 못했습니다. 사진 말고 화면 캡처 원본으로, 표 다섯 칸이 모두 보이게 올려 주세요.');
+    if(no.length)bad.push(no.join(', ')+'번째 이미지는 표를 찾지 못했습니다')}
+  if(!ok.length)return say('s3','일정을 찾지 못했습니다. 다섯 칸이 모두 있는지 확인해 주세요.');
+  review(ok,bad);say('s3',`${ok.length}건을 읽었습니다. 아래에서 확인해 주세요.`)});
 $('rc').onclick=()=>{$('rv').hidden=true;readRows=[];say('s3','저장하지 않았습니다.')};
 const idFor=(d,air)=>{const k=air.replace(/-/g,'');return d.rows.some(r=>r.id===k)?k+'-'+newF().slice(0,6):k};
 const upsert=(d,r)=>{const o=d.rows.find(q=>q.id===r.id)||(r.id?null:d.rows.find(q=>q.air===r.air)),v={name:r.name,film:r.film,time:r.time,text:r.text,air:r.air};o?Object.assign(o,v):d.rows.push({id:r.id||idFor(d,r.air),...v})};
-$('ra').onclick=()=>busy($('ra'),'rs',async()=>{const p=[...$('rl').querySelectorAll('input:checked')].map(b=>readRows[b.dataset.i]);if(!p.length)return say('rs','저장할 일정을 골라 주세요.');say('rs','저장 중입니다.');await commit(d=>p.forEach(r=>upsert(d,r)),'촬영 일정 추가');$('rv').hidden=true;$('si').value='';show();say('s3',`${p.length}건을 저장했습니다. 다른 분들은 새로 고치면 바로 보입니다.`)});
+$('ra').onclick=()=>busy($('ra'),'rs',async()=>{const p=[...$('rl').querySelectorAll('input:checked')].map(b=>readRows[b.dataset.i]);if(!p.length)return say('rs','저장할 일정을 골라 주세요.');say('rs','저장 중입니다.');await commit(d=>p.forEach(r=>upsert(d,r)),'촬영 일정 추가');$('rv').hidden=true;$('si').value=$('sf').value='';show();say('s3',`${p.length}건을 저장했습니다. 다른 분들은 새로 고치면 바로 보입니다.`)});
 
 /* 오늘의 양식 PDF */
-const load=src=>new Promise((ok,no)=>{if(window.pdfjsLib)return ok();const s=el('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
+const load=(src,g='pdfjsLib')=>new Promise((ok,no)=>{if(window[g])return ok();const s=el('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
 const jpg=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('blob')),'image/jpeg',.82));
 const dateOf=t=>{const m=t.match(/([월화수목금토주])\s*(?:요\s*)?일\s*[|┃│]?\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);if(!m)return;const Y=pickYear(+m[2],+m[3],m[1]==='주'?'일':m[1]);return Y&&iso(new Date(Y,m[2]-1,m[3]))};
 $('pr').onclick=()=>busy($('pr'),'s4',async()=>{
