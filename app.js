@@ -1,0 +1,186 @@
+{
+const REPO='shepherdsdesk/muksang',API='https://api.github.com/repos/'+REPO;
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const dt=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const DOW='일월화수목금토',fmt=s=>{const d=dt(s);return `${d.getMonth()+1}월 ${d.getDate()}일(${DOW[d.getDay()]})`};
+const cho=s=>[...s].map(c=>{const n=c.charCodeAt(0)-0xAC00;return n>=0&&n<11172?'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[n/588|0]:c}).join('');
+const ls={get:k=>{try{return localStorage.getItem(k)}catch{}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+const now=new Date(),today=iso(now);
+
+/* 암호: 링크의 # 뒤 32자가 열쇠. 서버로는 전송되지 않습니다. */
+let KEY;
+const hex=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16));
+const dec=async b=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},KEY,b.slice(12));
+const enc=async b=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},KEY,b)),o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return o};
+const unpack=async b=>JSON.parse(new TextDecoder().decode(await dec(b)));
+const bin=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw{status:r.status};return r.arrayBuffer()};
+const urls=new Map(),picUrl=air=>{const p=DB.pages[air];if(!urls.has(p.f))urls.set(p.f,bin(`d/${p.f}.bin`).then(dec).then(b=>URL.createObjectURL(new Blob([b],{type:p.type}))).catch(e=>{urls.delete(p.f);throw e}));return urls.get(p.f)};
+const see=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){see.unobserve(e.target);picUrl(e.target.dataset.air).then(u=>e.target.src=u).catch(()=>e.target.alt='이미지를 불러오지 못했습니다. 새로 고쳐 주세요.')}},{rootMargin:'400px'});
+
+let DB,names,weeks,admin=false,tok=null,readRows=[],list=[],at=0,st={tab:'p',name:'이세진',week:null};
+const calc=()=>{names=[...new Set(DB.rows.map(r=>r.name))].sort((a,b)=>a.localeCompare(b,'ko'));weeks=[...new Set(DB.rows.map(r=>r.film))].sort()};
+const save=()=>ls.set('muksang',JSON.stringify({name:st.name,tab:st.tab==='a'?'p':st.tab}));
+const hits=()=>{const q=$('q').value.replace(/\s|목사님?/g,'');return names.filter(x=>x.includes(q)||cho(x).includes(q))};
+
+/* 캘린더 */
+const utc=(r,i)=>{const[y,m,d]=r.film.split('-').map(Number),[h,n]=r.time.split(' ~ ')[i].split(':').map(Number);return new Date(Date.UTC(y,m-1,d,h-9,n)).toISOString().replace(/[-:]|\.\d+/g,'')};
+const ttl=r=>`매일의 묵상 촬영 (${r.text==='미정'?'본문 미정':r.text})`,memo=r=>`본문: ${r.text}\n송출일: ${fmt(r.air)}`;
+const gcal=r=>'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:ttl(r),dates:utc(r,0)+'/'+utc(r,1),details:memo(r),ctz:'Asia/Seoul'});
+const esc=x=>x.replace(/\\/g,'\\\\').replace(/[,;]/g,'\\$&').replace(/\n/g,'\\n');
+const fold=l=>{let o='',b=0;for(const c of l){const k=new TextEncoder().encode(c).length;if(b+k>73){o+='\r\n ';b=1}o+=c;b+=k}return o};
+const ics=rs=>{const t=new Date().toISOString().replace(/[-:]|\.\d+/g,'');return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//muksang//KO','CALSCALE:GREGORIAN','METHOD:PUBLISH',...rs.flatMap(r=>['BEGIN:VEVENT',`UID:${r.id}@muksang`,'DTSTAMP:'+t,'DTSTART:'+utc(r,0),'DTEND:'+utc(r,1),'SUMMARY:'+esc(ttl(r)),'DESCRIPTION:'+esc(memo(r)),'END:VEVENT']),'END:VCALENDAR',''].map(fold).join('\r\n')};
+function put(rs,name){const a=el('a'),u=URL.createObjectURL(new Blob([ics(rs)],{type:'text/calendar'}));a.href=u;a.download=name+'.ics';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);$('msg').textContent='캘린더 파일을 받았습니다. 파일을 열면 캘린더에 추가할 수 있습니다. 카카오톡 안에서 받아지지 않으면 사파리나 크롬으로 열어 주세요.'}
+
+/* 화면 */
+const row=(c,t='td',k)=>{const r=el('tr',null,k);c.forEach((x,i)=>{const d=el(t);if(x instanceof Node)d.append(x);else{d.textContent=x;if(/\d+월|:\d\d ~|^[가-힣]{2,4}$/.test(x))d.className='n'}r.append(d)});return r};
+const look=r=>{if(!DB.pages[r.air])return el('span',r.text);const b=el('button',r.text);b.type='button';b.setAttribute('aria-label',`${r.text} 묵상지 보기`);b.onclick=()=>open(list.indexOf(r));return b};
+function whole(){
+  const all=[...DB.rows].sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));list=all.filter(r=>DB.pages[r.air]);
+  $('ttl').textContent='전체 일정';$('sum').textContent=`목사님 ${names.length}명, 촬영 ${all.length}건. 진한 줄은 ${st.name} 목사님 일정입니다.`;
+  const o=[];for(const w of weeks){const g=el('tr',null,'g'),h=el('th',fmt(w)+' 촬영');h.colSpan=4;g.append(h);o.push(g,...all.filter(r=>r.film===w).map(r=>row([r.time,r.name,look(r),fmt(r.air)],'td',r.name===st.name?'me':'')))}
+  $('tbl').replaceChildren(row(['시간','목사님','본문','송출일'],'th'),...o)}
+function show(){
+  calc();const A=st.tab==='a'&&admin;if(st.tab==='a'&&!admin)st.tab='p';
+  if(!names.includes(st.name))st.name=names[0];if(!weeks.includes(st.week))st.week=weeks.find(w=>w>=today)||weeks.at(-1);
+  $('h1').textContent=document.title=DB.title;$('ver').textContent=DB.ver;
+  $('ta').hidden=!admin;$('ta').setAttribute('aria-pressed',A);$('adm').hidden=!A;for(const i of['pick','hd','cards','tbl'])$(i).hidden=A;$('tt').setAttribute('aria-pressed',st.tab==='t');$('lg').textContent=admin?'관리자 나가기':'관리자';$('msg').textContent='';
+  if(A){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);$('q').hidden=true;$('none').hidden=true;return adm()}
+  if(st.tab==='t'){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);for(const i of['q','none','pick','cards','all'])$(i).hidden=true;return whole()}
+  const p=st.tab==='p',opts=p?hits():weeks;
+  $('tp').setAttribute('aria-pressed',p);$('tw').setAttribute('aria-pressed',!p);$('q').hidden=!p;$('pick').className=p?'':'w';
+  $('pick').replaceChildren(...opts.map(o=>{const b=el('button',p?o:fmt(o));b.type='button';b.setAttribute('aria-pressed',o===(p?st.name:st.week));b.onclick=()=>{st[p?'name':'week']=o;save();show()};return b}));
+  $('none').hidden=opts.length>0;
+  const rows=DB.rows.filter(r=>p?r.name===st.name:r.film===st.week).sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));
+  $('ttl').textContent=p?st.name+' 목사님':fmt(st.week)+' 촬영';
+  const nx=rows.find(r=>r.film>=today);
+  $('sum').textContent=p?`촬영 ${rows.length}회`+(nx?`, 다음 촬영 ${fmt(nx.film)} ${nx.time}`:''):`${rows.length}명, ${rows[0].time.slice(0,5)}부터 ${rows.at(-1).time.slice(-5)}까지`;
+  $('all').hidden=!p;$('all').onclick=()=>put(rows,`묵상촬영_${st.name}`);
+  list=rows.filter(r=>DB.pages[r.air]);$('tbl').hidden=!p;if(p)$('tbl').replaceChildren(row(['촬영일','시간','본문','송출일'],'th'),...rows.map(r=>row([fmt(r.film),r.time,look(r),fmt(r.air)])));
+  $('cards').replaceChildren(...rows.map(r=>{
+    const a=el('article');a.append(el('h3',p?fmt(r.film):r.name+' 목사님'));
+    const d=el('dl');for(const[k,v]of[['시간',r.time],['본문',r.text],['송출',fmt(r.air)]])d.append(el('dt',k),el('dd',v));a.append(d);
+    const c=el('div',null,'cal'),g=el('a','구글');g.href=gcal(r);g.target='_blank';g.rel='noopener';g.setAttribute('aria-label',`${fmt(r.film)} 촬영을 구글 캘린더에 추가`);
+    const k=el('button','애플');k.type='button';k.setAttribute('aria-label',`${fmt(r.film)} 촬영을 애플 캘린더 파일로 저장`);k.onclick=()=>put([r],`묵상촬영_${r.film}`);c.append(g,k);
+    if(admin){const m=el('button','수정');m.type='button';m.onclick=()=>edit(r);c.append(m)}a.append(c);
+    if(DB.pages[r.air]){const b=el('button',null,'pg'),i=el('img');b.type='button';i.dataset.air=r.air;i.alt=`${fmt(r.air)} 묵상지, ${r.text}`;see.observe(i);b.append(i);b.onclick=()=>open(list.indexOf(r));a.append(b)}
+    else a.append(el('div','묵상지 준비 중','pg no'));
+    return a}));
+}
+function open(i){at=i;const r=list[i];$('im').removeAttribute('src');picUrl(r.air).then(u=>{if(list[at]===r)$('im').src=u}).catch(()=>{});$('im').alt=r.text+' 묵상지';$('cap').textContent=`${r.name} 목사님, ${r.text}`;$('pv').disabled=i<1;$('nx').disabled=i>list.length-2;big(false);$('v').scrollTop=0;if(!$('dlg').open)$('dlg').showModal()}
+const big=b=>{$('v').classList.toggle('big',b);$('zm').textContent=b?'맞춤':'확대'};
+const go=d=>{if(list[at+d])open(at+d)};
+for(const[i,t]of[['tp','p'],['tw','w'],['tt','t'],['ta','a']])$(i).onclick=()=>{st.tab=t;save();show()};
+$('q').oninput=()=>{const h=hits();if($('q').value&&h.length===1){st.name=h[0];save()}show()};
+$('q').onkeydown=e=>{const h=hits();if(e.key==='Enter'&&!e.isComposing&&h[0]){st.name=h[0];save();show()}};
+$('zm').onclick=()=>big(!$('v').classList.contains('big'));$('cl').onclick=()=>$('dlg').close();$('pv').onclick=()=>go(-1);$('nx').onclick=()=>go(1);
+$('dlg').onkeydown=e=>{if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)};
+
+/* 깃허브 저장: 최신 자료를 받아 고친 뒤 한 번에 올립니다. */
+const gh=async(p,o={})=>{const r=await fetch(API+p,{cache:'no-store',...o,headers:{Authorization:'Bearer '+tok,Accept:o.raw?'application/vnd.github.raw+json':'application/vnd.github+json'}});if(!r.ok)throw{status:r.status};return o.raw?r.arrayBuffer():r.json()};
+const b64=u=>new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result.split(',')[1]);f.onerror=no;f.readAsDataURL(new Blob([u]))});
+const latest=async()=>unpack(await gh('/contents/d/data.bin?ref=main',{raw:true}));
+const post=(p,b,m='POST')=>gh(p,{method:m,body:JSON.stringify(b)});
+const blob=async u=>(await post('/git/blobs',{content:await b64(u),encoding:'base64'})).sha;
+async function commit(fn,msg,files=[]){
+  for(let n=0;;n++){
+    const ref=(await gh('/git/ref/heads/main')).object.sha,base=(await gh('/git/commits/'+ref)).tree.sha;
+    const d=await unpack(await gh('/contents/d/data.bin?ref='+ref,{raw:true})),old=new Set(Object.values(d.pages).map(p=>p.f));fn(d);const keep=new Set(Object.values(d.pages).map(p=>p.f));
+    const tree=[...files,{path:'d/data.bin',sha:await blob(await enc(new TextEncoder().encode(JSON.stringify(d))))}].map(f=>({path:f.path,mode:'100644',type:'blob',sha:f.sha}));
+    for(const f of old)if(!keep.has(f))tree.push({path:`d/${f}.bin`,mode:'100644',type:'blob',sha:null});
+    const t=await post('/git/trees',{base_tree:base,tree}),c=await post('/git/commits',{message:msg,tree:t.sha,parents:[ref]});
+    try{await post('/git/refs/heads/main',{sha:c.sha},'PATCH')}catch(e){if(e.status===422&&n<2)continue;throw e}
+    DB=d;return}
+}
+const newF=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function upPic(b){const buf=await b.arrayBuffer(),f=newF(),sha=await blob(await enc(buf));urls.set(f,Promise.resolve(URL.createObjectURL(b)));return{f,type:b.type,path:`d/${f}.bin`,sha}}
+
+/* 관리자 */
+const say=(i,t)=>$(i).textContent=t,why=e=>({401:'관리자 열쇠가 맞지 않거나 기간이 끝났습니다. 새로 만들어 주세요.',403:'권한이 없거나 잠시 사용이 많았습니다. 열쇠의 쓰기 권한을 확인하고 몇 분 뒤 다시 해 주세요.',404:'이 저장소를 고칠 수 없는 열쇠입니다.',429:'사용이 많아 잠시 막혔습니다. 몇 분 뒤 다시 해 주세요.'})[e?.status]||'저장하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.';
+const LIVE='저장했습니다. 다른 분들 화면에는 1~2분 뒤에 나옵니다.';
+let working=false;
+const busy=async(b,s,f)=>{if(working)return say(s,'앞의 작업이 끝난 뒤 다시 눌러 주세요.');working=b.disabled=true;try{await f()}catch(e){console.error(e);say(s,why(e))}working=b.disabled=false};
+addEventListener('beforeunload',e=>{if(working)e.preventDefault()});
+async function enter(t){tok=t;const r=await gh('');if(!r.permissions?.push){tok=null;throw{status:404}}DB=await latest();admin=true}
+$('lg').onclick=()=>{if(admin){admin=false;tok=null;ls.set('muksang-t',null);show()}else{say('ts','');$('tv').value='';$('tk').showModal()}};
+$('tc').onclick=()=>$('tk').close();
+$('tf').onsubmit=e=>{e.preventDefault();busy($('to'),'ts',async()=>{const t=$('tv').value.trim();say('ts','확인 중입니다.');await enter(t);ls.set('muksang-t',t);$('tv').value='';$('tk').close();st.tab='a';show()})};
+const fill=(e,v)=>{if(document.activeElement!==e&&!e.dataset.t)e.value=v};
+const opt=x=>{const o=el('option');o.value=x;return o};
+function adm(){
+  fill($('mt'),DB.title);fill($('mv'),DB.ver);
+  const f=$('nf').value;$('nf').replaceChildren(...names.map(x=>el('option',x)));if(names.includes(f))$('nf').value=f;
+  const has=new Set(DB.rows.map(r=>r.air)),gap=Object.keys(DB.pages).filter(a=>!has.has(a)).sort();
+  $('gp').textContent=gap.length?`묵상지는 있는데 담당 목사님이 없는 날이 ${gap.length}일 있습니다.`:'묵상지가 있는 날은 모두 담당 목사님이 정해져 있습니다.';
+  $('gl').hidden=!gap.length;$('gl').replaceChildren(...gap.map(a=>{const d=el('div'),b=el('button','배정');b.type='button';b.onclick=()=>edit({air:a,text:DB.pages[a].text});d.append(el('span',fmt(a)),el('span',DB.pages[a].text),b);return d}));
+}
+for(const i of['mt','mv'])$(i).oninput=e=>e.target.dataset.t=1;
+$('ms').onclick=()=>busy($('ms'),'s1',async()=>{const t=$('mt').value.trim(),v=$('mv').value.trim();if(!t)return say('s1','제목을 적어 주세요.');say('s1','저장 중입니다.');await commit(d=>{d.title=t;d.ver=v},'앱 이름 변경');delete $('mt').dataset.t;delete $('mv').dataset.t;show();say('s1',LIVE)});
+$('ns').onclick=()=>busy($('ns'),'s2',async()=>{const f=$('nf').value,t=$('nt').value.trim();if(!t||t===f)return say('s2','새 이름을 적어 주세요.');if(names.includes(t))return say('s2','이미 있는 이름입니다. 일정을 옮기려면 일정에서 한 건씩 수정해 주세요.');say('s2','저장 중입니다.');let k=0;await commit(d=>{k=0;for(const r of d.rows)if(r.name===f){r.name=t;k++}},'이름 변경');if(st.name===f){st.name=t;save()}$('nt').value='';show();say('s2',`일정 ${k}건의 이름을 바꿨습니다. 다른 분들 화면에는 1~2분 뒤에 나옵니다.`)});
+
+/* 일정표 붙여넣기 */
+const pickYear=(m,d,w)=>{const y=now.getFullYear();for(const Y of[y,y+1,y+2,y-1])if(DOW[new Date(Y,m-1,d).getDay()]===w)return Y};
+function parse(t){
+  const ok=[],bad=[];
+  for(const L of t.split(/\r?\n/)){
+    let c=(L.includes('\t')?L.split('\t'):L.split('|')).map(x=>x.trim());if(!L.includes('\t')&&L.trim().startsWith('|'))c=c.slice(1,-1);
+    if(!/\d{1,2}:\d\d\s*[~\-–]/.test(L))continue;
+    const ti=c.findIndex(x=>/^\d{1,2}:\d\d\s*[~\-–]\s*\d{1,2}:\d\d$/.test(x)),fi=c.findIndex(x=>/\d+월\s*\d+일\s*\([일월화수목금토]\)/.test(x)),ai=c.findIndex((x,i)=>i>fi&&/^\d+월\s*\d+일/.test(x));
+    const rest=c.filter((x,i)=>![ti,fi,ai].includes(i)),ni=rest.findIndex(x=>/^[가-힣]{2,5}(\s*목사님?)?$/.test(x)&&x!=='미정');
+    if(ti<0||fi<0||ai<0||ni<0){bad.push(L.trim());continue}
+    const fm=c[fi].match(/(\d+)월\s*(\d+)일\s*\((.)\)/),am=c[ai].match(/(\d+)월\s*(\d+)일/),Y=pickYear(+fm[1],+fm[2],fm[3]);if(!Y){bad.push(L.trim());continue}
+    const film=iso(new Date(Y,fm[1]-1,fm[2]));let air=iso(new Date(Y,am[1]-1,am[2]));if(air<film)air=iso(new Date(Y+1,am[1]-1,am[2]));
+    ok.push({name:rest[ni].replace(/\s*목사님?$/,''),film,time:c[ti].split(/[~\-–]/).map(x=>x.trim().padStart(5,'0')).join(' ~ '),text:rest.filter((x,i)=>i!==ni).find(x=>/\d+:\d+/.test(x))||'미정',air})}
+  return{ok,bad}}
+$('sr').onclick=()=>{
+  const{ok,bad}=parse($('si').value);if(!ok.length)return say('s3','일정을 찾지 못했습니다. 다섯 칸을 모두 복사했는지 확인해 주세요.');
+  readRows=ok.map(r=>{const o=DB.rows.find(q=>q.air===r.air);return{...r,kind:!o?'추가':['name','film','time','text'].every(k=>o[k]===r[k])?'같음':'변경',old:o}});
+  const c=k=>readRows.filter(r=>r.kind===k).length;say('s3',`${ok.length}건을 읽었습니다. 아래에서 확인해 주세요.`);
+  $('rs').textContent=`추가 ${c('추가')}건, 변경 ${c('변경')}건, 같음 ${c('같음')}건.`+(bad.length?` 읽지 못한 줄 ${bad.length}건: ${bad.join(' / ')}`:'');
+  $('rl').replaceChildren(...readRows.map((r,i)=>{const l=el('label'),b=el('input');b.type='checkbox';b.checked=r.kind!=='같음';b.disabled=r.kind==='같음';b.dataset.i=i;const d=el('span',`${r.name}, ${fmt(r.film)} ${r.time}, ${r.text}, 송출 ${fmt(r.air)}`);if(r.kind==='변경')d.append(el('br'),`이전: ${r.old.name}, ${fmt(r.old.film)} ${r.old.time}, ${r.old.text}`);if(!names.includes(r.name))d.append(el('br'),'처음 나오는 이름입니다.');l.append(b,el('span',r.kind),d);return l}));
+  $('rv').hidden=false;$('rv').scrollIntoView({block:'start'})};
+$('rc').onclick=()=>{$('rv').hidden=true;readRows=[];say('s3','저장하지 않았습니다.')};
+const idFor=(d,air)=>{const k=air.replace(/-/g,'');return d.rows.some(r=>r.id===k)?k+'-'+newF().slice(0,6):k};
+const upsert=(d,r)=>{const o=d.rows.find(q=>q.id===r.id)||(r.id?null:d.rows.find(q=>q.air===r.air)),v={name:r.name,film:r.film,time:r.time,text:r.text,air:r.air};o?Object.assign(o,v):d.rows.push({id:r.id||idFor(d,r.air),...v})};
+$('ra').onclick=()=>busy($('ra'),'rs',async()=>{const p=[...$('rl').querySelectorAll('input:checked')].map(b=>readRows[b.dataset.i]);if(!p.length)return say('rs','저장할 일정을 골라 주세요.');say('rs','저장 중입니다.');await commit(d=>p.forEach(r=>upsert(d,r)),'촬영 일정 추가');$('rv').hidden=true;$('si').value='';show();say('s3',`${p.length}건을 저장했습니다. 다른 분들 화면에는 1~2분 뒤에 나옵니다.`)});
+
+/* 오늘의 양식 PDF */
+const load=src=>new Promise((ok,no)=>{if(window.pdfjsLib)return ok();const s=el('script');s.src=src;s.onload=ok;s.onerror=no;document.head.append(s)});
+const jpg=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('blob')),'image/jpeg',.82));
+const dateOf=t=>{const m=t.match(/([월화수목금토주])\s*(?:요\s*)?일\s*[|┃│]?\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);if(!m)return;const Y=pickYear(+m[2],+m[3],m[1]==='주'?'일':m[1]);return Y&&iso(new Date(Y,m[2]-1,m[3]))};
+$('pr').onclick=()=>busy($('pr'),'s4',async()=>{
+  const f=$('pf').files[0];if(!f)return say('s4','PDF를 먼저 골라 주세요.');
+  say('s4','PDF를 여는 중입니다.');await load('pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
+  const D=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,got={},files=[],miss=[];
+  for(let i=1;i<=D.numPages;i++){
+    const t0=Date.now();say('s4',`${i}/${D.numPages}쪽을 올리는 중입니다. 화면을 닫지 말아 주세요.`);
+    const p=await D.getPage(i),T=(await p.getTextContent()).items.map(x=>x.str).join(' ').replace(/\s+/g,' '),air=dateOf(T);if(!air){miss.push(i);continue}
+    const v0=p.getViewport({scale:1}),v=p.getViewport({scale:975/v0.width}),c=el('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
+    const trim=Math.abs(v0.width-334.5)<3&&Math.abs(v0.height-474)<3,o=el('canvas');o.width=c.width*(trim?.86:1);o.height=c.height*(trim?.9:1);const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(c,trim?-c.width*.07:0,trim?-c.height*.05:0);
+    const q=T.match(/([가-힣]+[1-3]?[가-힣]*\s\d+:[\d:,;\-–\s]*\d)\s*[월화수목금토주]\s*(?:요\s*)?일\s*[|┃│]?\s*\d{1,2}\s*월/),x=await upPic(await jpg(o));
+    files.push(x);got[air]={f:x.f,type:x.type,text:q?q[1].trim():''};c.width=o.width=0;
+    await new Promise(r=>setTimeout(r,Math.max(0,1000-(Date.now()-t0))))}
+  let tx=0;if(files.length){say('s4','저장 중입니다.');await commit(d=>{tx=0;Object.assign(d.pages,got);for(const r of d.rows)if(r.text==='미정'&&got[r.air]?.text){r.text=got[r.air].text;tx++}},'묵상지 추가',files)}
+  $('pf').value='';show();say('s4',`${files.length}일 치 묵상지를 넣었습니다.`+(tx?` 미정이던 본문 ${tx}건도 채웠습니다.`:'')+(miss.length?` 날짜를 찾지 못한 쪽: ${miss.join(', ')}.`:'')+(files.length?' 다른 분들 화면에는 1~2분 뒤에 나옵니다.':''))});
+
+/* 한 건 수정 */
+let cur=null;
+function edit(r){cur=r;const[a,b]=(r.time||' ~ ').split(' ~ ');$('et').textContent=r.id?'일정 수정':'새 일정';$('en').value=r.name||'';$('ed1').value=r.film||'';$('e1').value=a;$('e2').value=b;$('ex').value=r.text||'';$('ea').value=r.air||'';$('ei').value='';$('ex2').hidden=!r.id;$('ex2').textContent='삭제';say('es','');$('nl').replaceChildren(...names.map(opt));if(!$('ed').open)$('ed').showModal()}
+$('ad').onclick=()=>edit({});$('ec').onclick=()=>$('ed').close();
+$('ef').onsubmit=e=>{e.preventDefault();busy($('eo'),'es',async()=>{const v=i=>$(i).value.trim(),r={id:cur.id,name:v('en').replace(/\s*목사님?$/,''),film:v('ed1'),time:`${v('e1').slice(0,5)} ~ ${v('e2').slice(0,5)}`,text:v('ex')||'미정',air:v('ea')};
+  if(v('e2')<=v('e1'))return say('es','끝나는 시간이 시작보다 늦어야 합니다.');const o=DB.rows.find(q=>q.air===r.air&&q.id!==r.id);if(o)return say('es',`${fmt(r.air)} 송출은 이미 ${o.name} 목사님으로 되어 있습니다.`);
+  say('es','저장 중입니다.');const f=$('ei').files[0],x=f&&await upPic(f);await commit(d=>{upsert(d,r);if(x)d.pages[r.air]={f:x.f,type:x.type,text:r.text}},'일정 수정',x?[x]:[]);$('ed').close();show()})};
+$('ex2').onclick=()=>{if($('ex2').textContent==='삭제'){$('ex2').textContent='정말 삭제';return say('es','한 번 더 누르면 이 일정이 삭제됩니다.')}busy($('ex2'),'es',async()=>{say('es','삭제 중입니다.');await commit(d=>d.rows=d.rows.filter(r=>r.id!==cur.id),'일정 삭제');$('ed').close();show()})};
+
+/* 시작 */
+const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,footer'))e.hidden=true;$('msg').textContent=t};
+(async()=>{
+  const h=location.hash.slice(1),k=/^[0-9a-f]{32}$/.test(h)?h:ls.get('muksang-k');if(!k)return stop('받으신 링크 전체를 눌러 열어 주세요.');
+  try{KEY=await crypto.subtle.importKey('raw',hex(k),'AES-GCM',false,['encrypt','decrypt']);
+    const b=await bin('d/data.bin?v='+Math.floor(Date.now()/60000),{cache:'no-store'});try{DB=await unpack(b)}catch{ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}
+    ls.set('muksang-k',k);if(h!==k)history.replaceState(null,'','#'+k)}
+  catch(e){console.error(e);return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
+  try{const s=JSON.parse(ls.get('muksang')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
+  show();const t=ls.get('muksang-t');if(t)enter(t).then(show).catch(e=>{tok=null;if(e?.status===401)ls.set('muksang-t',null)})})();
+addEventListener('hashchange',()=>location.reload());
+}
