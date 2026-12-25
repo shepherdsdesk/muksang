@@ -103,7 +103,14 @@ let working=false;
 const busy=async(b,s,f)=>{if(working)return say(s,'앞의 작업이 끝난 뒤 다시 눌러 주세요.');working=b.disabled=true;try{await f()}catch(e){console.error(e);say(s,why(e))}working=b.disabled=false};
 addEventListener('beforeunload',e=>{if(working)e.preventDefault()});
 async function enter(t){tok=t;const r=await gh('');if(!r.permissions?.push){tok=null;throw{status:404}}DB=await latest();admin=true}
-$('lg').onclick=()=>{if(admin){admin=false;tok=null;ls.set('muksang-t',null);show()}else{say('ts','');$('tv').value='';$('tk').showModal()}};
+const ask=t=>{say('ts',t);$('tv').value='';$('tk').showModal()};
+$('lg').onclick=async()=>{
+  if(admin){admin=false;tok=null;return show()}
+  const t=ls.get('muksang-t');if(!t)return ask('');
+  $('lg').disabled=true;$('lg').textContent='여는 중';
+  try{await enter(t);st.tab='a';show();scrollTo(0,0)}
+  catch(e){console.error(e);tok=null;$('lg').textContent='관리자';if([401,403,404].includes(e?.status))ask(why(e));else{$('msg').textContent='관리 화면을 열지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.';scrollTo(0,0)}}
+  $('lg').disabled=false};
 $('tc').onclick=()=>$('tk').close();
 $('tf').onsubmit=e=>{e.preventDefault();busy($('to'),'ts',async()=>{const t=$('tv').value.trim();say('ts','확인 중입니다.');await enter(t);ls.set('muksang-t',t);$('tv').value='';$('tk').close();st.tab='a';show()})};
 const fill=(e,v)=>{if(document.activeElement!==e&&!e.dataset.t)e.value=v};
@@ -182,6 +189,6 @@ const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,foot
     ls.set('muksang-k',k);if(h!==k)history.replaceState(null,'','#'+k)}
   catch(e){console.error(e);return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
   try{const s=JSON.parse(ls.get('muksang-v2')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
-  show();const t=ls.get('muksang-t');if(t)enter(t).then(show).catch(e=>{tok=null;if(e?.status===401)ls.set('muksang-t',null)})})();
+  show()})();
 addEventListener('hashchange',()=>location.reload());
 }
