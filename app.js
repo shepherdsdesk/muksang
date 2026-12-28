@@ -59,7 +59,7 @@ const write=r=>{const o={name:r.name,film:r.film,time:r.time,text:r.text==='미�
 addEventListener('pageshow',e=>{if(e.persisted&&DB)show()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&st.tab==='p'&&st.name&&!document.querySelector('dialog[open]'))show()});
 
 /* 화면 */
-const ico=()=>{const t=document.createElement('template');t.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v3.5M16 3v3.5M12 12v5.5M9.25 14.75h5.5"/></svg>';return t.content.firstChild};
+const ico=()=>{const t=document.createElement('template');t.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v3.5M16 3v3.5M12 12v5.5M9.25 14.75h5.5"/></svg>';return t.content.firstChild};
 const row=(c,t='td',k)=>{const r=el('tr',null,k);c.forEach((x,i)=>{const d=el(t);if(x instanceof Node)d.append(x);else{d.textContent=x;if(/\d+월|:\d\d ~|^[가-힣]{2,4}$/.test(x))d.className='n'}r.append(d)});return r};
 const look=r=>{if(!DB.pages[r.air])return el('span',r.text);const b=el('button',r.text);b.type='button';b.setAttribute('aria-label',`${r.text} 묵상지 보기`);b.onclick=()=>open(list.indexOf(r));return b};
 function whole(){

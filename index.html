@@ -81,8 +81,9 @@ dt{color:var(--sub)}dd{margin:0}
 #lg{min-height:44px;border:0;background:none;color:var(--sub);text-decoration:underline;font-size:14px}
 footer{margin-top:32px;color:var(--sub);font-size:14px}
 @media(max-width:520px){#cards{grid-template-columns:1fr 1fr;gap:8px}h3{font-size:15px;padding:10px 10px 0}dl{font-size:13px;padding:6px 10px 10px;grid-template-columns:2.4em 1fr;gap:2px 6px}.no{font-size:13px}.cal{padding:0 10px 10px;gap:6px}.cal>*{font-size:13px}.wr{margin:0 10px 10px;font-size:13px}#all{margin-left:0}#all,#mo{width:100%}}
-.cal>a,.cal>button{min-height:62px;gap:4px;justify-items:center;padding:8px 2px;line-height:1.2}.cal svg{display:block}
-@media(max-width:520px){.cal>a,.cal>button{font-size:12.5px}}
+.cal>a,.cal>button{display:flex;align-items:center;justify-content:center;gap:4px;min-height:32px;height:32px;padding:0 4px;font-size:12.5px;font-weight:400;line-height:1;white-space:nowrap}.cal svg{flex:none}
+.cal{grid-auto-flow:row;grid-template-columns:1fr 1fr}.cal>:nth-child(3){grid-column:1/-1}
+@media(max-width:520px){.cal{grid-template-columns:1fr}.cal>a,.cal>button{font-size:12.5px}}
 </style>
 <div class="head" id="hd"><h2 id="ttl"></h2><p id="sum"></p><button id="all" type="button" hidden>전체 일정 캘린더 파일로 저장</button><button id="mo" type="button" hidden>원고 메일 보내기</button></div><p id="msg" role="status"></p>
 <style>
@@ -127,4 +128,4 @@ button:disabled{opacity:.4;cursor:default}
 </style>
 <button id="dt" type="button" hidden>새벽기도</button>
 <aside id="dw" aria-label="새벽기도 일정" hidden><header><h2>새벽기도 일정</h2><button id="dx" type="button">닫기</button></header><div class="dc"><button id="dp" type="button" aria-label="이전 해">&lt;</button><span id="dyr"></span><button id="dn" type="button" aria-label="다음 해">&gt;</button><select id="ds" aria-label="목사님 선택"></select></div><div id="db"></div><footer>보기만 됩니다. 고치려면 <a href="/shepherds-desk/dawn-scheduler/" target="_blank" rel="noopener">새벽기도 앱 열기</a></footer></aside>
-<script src="app.js?v=12"></script></body></html>
+<script src="app.js?v=13"></script></body></html>
