@@ -53,7 +53,7 @@ $('mb').onclick=async()=>{if(!mf)return $('mm').textContent='원고 파일을 �
   const c=copyTo();try{await navigator.share({files:[mf],title:$('ms1').value.trim(),text:mailBody()});$('mm').textContent='메일 앱에서 보내기까지 누르셔야 전송됩니다.'}catch(x){if(x?.name!=='AbortError')$('mm').textContent='열지 못했습니다. 아래 메일 앱 열기로 보내 주세요.'}await c};
 
 /* 원고 쓰기: 같은 주소의 렉시오에 일정을 넘겨 엽니다. 넘기는 내용은 # 뒤에 있어 서버로 가지 않습니다. */
-const write=r=>{const o={name:r.name,film:r.film,time:r.time,text:r.text==='미정'?'':r.text,air:r.air,to:mto()},b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+const write=r=>{const o={name:r.name,film:r.film,time:r.time,text:r.text==='미정'?'':r.text,air:r.air,to:mto(),k:ls.get('muksang-k')||''},b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
   let on=false;try{on=!!JSON.parse(ls.get('sw.mk')||'{}')[r.air+'|'+r.name]}catch{}
   const a=el('a',on?'이어서 작성하기':'매일의 묵상 작성하기','wr');a.href='/lexio/app/#mk='+b;a.target='_blank';a.setAttribute('aria-label',`${fmt(r.air)} 송출 ${a.textContent}`);return a};
 addEventListener('pageshow',e=>{if(e.persisted&&DB)show()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&st.tab==='p'&&st.name&&!document.querySelector('dialog[open]'))show()});
@@ -264,18 +264,64 @@ const dawnHide=()=>{$('dw').hidden=true;$('dt').hidden=false;delete $('ds').data
 $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').dataset.on=1;dawnDraw()};for(const[i,n]of[['dp',-1],['dn',1]])$(i).onclick=()=>{dy+=n;dawnShow()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
+/* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
+const VER='1.1.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
+let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});addEventListener('appinstalled',()=>{ev=null;if($('ig').open)$('ig').close();bar('앱을 설치했습니다. 이제 아이콘으로 바로 여세요.',[],[['확인',shut]],8000)});
+const WAY={
+  ios:['아이폰, 아이패드',['사파리에서 이 화면을 엽니다.','공유 버튼(네모에 위쪽 화살표)을 누릅니다.','홈 화면에 추가를 누르고, 추가를 누릅니다.']],
+  and:['안드로이드폰',['크롬이나 삼성 인터넷에서 이 화면을 엽니다.','오른쪽 위나 아래의 메뉴를 누릅니다.','홈 화면에 추가 또는 앱 설치를 누릅니다.']],
+  mac:['맥 사파리',['화면 맨 위 메뉴 막대에서 파일을 누릅니다.','Dock에 추가를 누르고, 추가를 누릅니다.']],
+  pc:['컴퓨터 크롬, 엣지',['주소창 오른쪽 끝의 설치 아이콘을 누릅니다.','아이콘이 없으면 메뉴에서 앱 설치 또는 바로가기 만들기를 고릅니다.']]};
+$('in').onclick=async()=>{
+  if(ev){const e=ev;ev=null;e.prompt();await e.userChoice.catch(()=>{});return}
+  const me=IOS?'ios':AND?'and':MACS?'mac':'pc',way=(k,t)=>{const o=el('ol');o.append(...WAY[k][1].map(x=>el('li',x)));return[el(t,WAY[k][0]),o]};
+  $('ik').hidden=!KKO;$('ix').href='kakaotalk://web/openExternal?url='+encodeURIComponent(location.href);
+  $('iw').replaceChildren(...way(me,'h3'));$('io').replaceChildren(...Object.keys(WAY).filter(k=>k!==me).flatMap(k=>way(k,'h4')));$('ig').showModal()};
+$('ic').onclick=()=>$('ig').close();
+
+/* 알림 띠, 새 버전, 바뀐 일정 */
+let bt=null,tick=null,rev=null,pend=null;
+const shut=()=>{clearTimeout(bt);clearInterval(tick);$('up').hidden=true};
+function bar(t,notes,btns,ms){shut();$('ut').textContent=t;$('un').replaceChildren(...notes.map(x=>el('li',x)));$('uc').textContent='';$('ub').replaceChildren(...btns.map(([x,f],i)=>{const b=el('button',x,i?'':'act');b.type='button';b.onclick=f;return b}));$('up').hidden=false;if(ms)bt=setTimeout(shut,ms)}
+const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false};
+const resting=()=>!document.hidden&&!working&&!admin&&!document.querySelector('dialog[open]')&&!(document.activeElement?.matches('input,textarea')&&document.activeElement.value);
+const news=()=>fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+async function apply(){shut();ls.set('muksang-u',JSON.stringify([pend,Date.now()]));await fetch(location.pathname,{cache:'reload'}).catch(()=>{});location.reload()}
+async function check(hand){
+  if(document.hidden||pend&&!hand)return;const n=await news();
+  if(!n||!newer(n.version,VER)){if(hand)n?bar(`지금 쓰시는 ${VER}이 가장 새 버전입니다.`,n.version===VER?n.notes:[],[['확인',shut]]):bar('버전을 확인하지 못했습니다. 인터넷 연결을 확인해 주세요.',[],[['확인',shut]]);return}
+  let was=[];try{was=JSON.parse(ls.get('muksang-u'))||[]}catch{}
+  if(!hand&&was[0]===n.version&&Date.now()-was[1]<10*60000)return; // 방금 받았는데 아직 반영 전이면 되풀이하지 않습니다
+  pend=n.version;let left=20;bar(`새 버전 ${n.version}이 나왔습니다`,n.notes,[['지금 업데이트',apply],['나중에',()=>{ls.set('muksang-u',JSON.stringify([n.version,Date.now()+50*60000]));pend=null;shut()}]]);
+  const c=()=>$('uc').textContent=`${left}초 뒤 자동으로 업데이트합니다.`;c();tick=setInterval(()=>{if(!resting())return;left--;c();if(left<=0)apply()},1000)}
+const sig=()=>({n:st.name,r:Object.fromEntries(DB.rows.filter(r=>r.name===st.name).map(r=>[r.air,`${fmt(r.film)} ${r.time}, ${r.text}`]))});
+function mine(){ // 고른 목사님의 일정이 지난번에 본 것과 다르면 알려 줍니다
+  if(!st.name)return;let o=null;try{o=JSON.parse(ls.get('muksang-m'))}catch{}const n=sig();ls.set('muksang-m',JSON.stringify(n));if(!o||o.n!==n.n||pend)return;
+  const d=[];for(const a in n.r)if(!o.r[a])d.push(`추가: ${n.r[a]} (${fmt(a)} 송출)`);else if(o.r[a]!==n.r[a])d.push(`변경: ${n.r[a]} (${fmt(a)} 송출)`);for(const a in o.r)if(!n.r[a])d.push(`빠짐: ${o.r[a]} (${fmt(a)} 송출)`);
+  if(d.length)bar(`${st.name} 목사님 일정이 바뀌었습니다`,d.slice(0,5).concat(d.length>5?[`그 밖에 ${d.length-5}건`]:[]),[['확인',shut]])}
+async function fresh(){if(!resting())return;try{const x=await latest(8000);if(x.rev===rev||!resting())return;const first=rev===null;rev=x.rev;DB=x.d;if(first)$('msg').textContent='';show();mine()}catch(e){console.error(e)}}
+function watch(){
+  $('vn').textContent=VER;$('vb').onclick=()=>check(true);$('cm').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('contact@mokyangdesk.com')}catch{ok=false}bar(ok?'메일 주소를 복사했습니다.':'contact@mokyangdesk.com',[],[['확인',shut]],5000)};inst();
+  const seen=ls.get('muksang-n');ls.set('muksang-n',VER);if(seen&&newer(VER,seen))news().then(n=>{if(n?.version===VER&&$('up').hidden)bar(`${VER}으로 업데이트했습니다`,n.notes,[['확인',shut]],15000)});
+  mine();check();let last=Date.now();const go=()=>{if(document.hidden||Date.now()-last<30000)return;last=Date.now();check();fresh()};
+  setInterval(go,10*60000);document.addEventListener('visibilitychange',go);addEventListener('online',go)}
+
 /* 시작 */
-const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,footer'))e.hidden=true;$('msg').textContent=t};
+const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,footer,#in'))e.hidden=true;$('sm').textContent=t;$('sl').hidden=false};
+$('sl').onsubmit=e=>{e.preventDefault();const k=$('si2').value.match(/#([0-9a-f]{32})/)?.[1];if(!k)return $('sm').textContent='링크가 맞지 않습니다. 받으신 링크 전체를 복사해 붙여넣어 주세요.';ls.set('muksang-k',k);history.replaceState(null,'','#'+k);location.reload()};
 (async()=>{
   let old=false;const[h,sc]=location.hash.slice(1).split('.'),k=/^[0-9a-f]{32}$/.test(h)?h:ls.get('muksang-k');if(!k)return stop('받으신 링크 전체를 눌러 열어 주세요.');
   try{KEY=await crypto.subtle.importKey('raw',hex(k),'AES-GCM',false,['encrypt','decrypt']);
-    try{DB=(await latest(8000)).d}catch(e){if(e?.name==='OperationError')throw e;console.error(e);DB=await saved();old=true}
+    try{const x=await latest(8000);DB=x.d;rev=x.rev}catch(e){if(e?.name==='OperationError')throw e;console.error(e);DB=await saved();old=true}
     to0=await dec(un64(TO0)).then(b=>new TextDecoder().decode(b)).catch(()=>'');
     ls.set('muksang-k',k);if(h!==k||sc)history.replaceState(null,'','#'+k)}
   catch(e){console.error(e);if(e?.name==='OperationError'){ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
   const V=new URLSearchParams(location.search).get('v'); // 렉시오 안에서 묵상지 한 장만 볼 때
   if(V){const say=t=>document.body.replaceChildren(el('p',t));if(!DB.pages[V])return say('이 날의 묵상지가 아직 없습니다.');return picUrl(V).then(u=>{const i=el('img');i.src=u;i.alt='오늘의 양식 묵상지';i.style.cssText='display:block;width:100%';document.body.replaceChildren(i)}).catch(()=>say('묵상지를 불러오지 못했습니다.'))}
   try{const s=JSON.parse(ls.get('muksang-v2')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
-  show();$('dt').hidden=false;ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});})();
+  show();$('dt').hidden=false;ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});watch()})();
 addEventListener('hashchange',()=>location.reload());
 }
