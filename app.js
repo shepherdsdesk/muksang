@@ -59,6 +59,7 @@ const write=r=>{const o={name:r.name,film:r.film,time:r.time,text:r.text==='미�
 addEventListener('pageshow',e=>{if(e.persisted&&DB)show()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&st.tab==='p'&&st.name&&!document.querySelector('dialog[open]'))show()});
 
 /* 화면 */
+const ico=()=>{const t=document.createElement('template');t.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v3.5M16 3v3.5M12 12v5.5M9.25 14.75h5.5"/></svg>';return t.content.firstChild};
 const row=(c,t='td',k)=>{const r=el('tr',null,k);c.forEach((x,i)=>{const d=el(t);if(x instanceof Node)d.append(x);else{d.textContent=x;if(/\d+월|:\d\d ~|^[가-힣]{2,4}$/.test(x))d.className='n'}r.append(d)});return r};
 const look=r=>{if(!DB.pages[r.air])return el('span',r.text);const b=el('button',r.text);b.type='button';b.setAttribute('aria-label',`${r.text} 묵상지 보기`);b.onclick=()=>open(list.indexOf(r));return b};
 function whole(){
@@ -87,8 +88,8 @@ function show(){
   $('cards').replaceChildren(...rows.map(r=>{
     const a=el('article');a.append(el('h3',p?fmt(r.film):r.name+' 목사님'));
     const d=el('dl');for(const[k,v]of[['시간',r.time],['본문',r.text],['송출',fmt(r.air)]])d.append(el('dt',k),el('dd',v));a.append(d);
-    const c=el('div',null,'cal'),g=el('a','구글');g.href=gcal(r);g.target='_blank';g.rel='noopener';g.setAttribute('aria-label',`${fmt(r.film)} 촬영을 구글 캘린더에 추가`);
-    const k=el('button','애플');k.type='button';k.setAttribute('aria-label',`${fmt(r.film)} 촬영을 애플 캘린더 파일로 저장`);k.onclick=()=>put([r],`묵상촬영_${r.film}`);c.append(g,k);
+    const c=el('div',null,'cal'),g=el('a');g.append(ico(),'구글 캘린더');g.href=gcal(r);g.target='_blank';g.rel='noopener';g.setAttribute('aria-label',`${fmt(r.film)} 촬영을 구글 캘린더에 추가`);
+    const k=el('button');k.append(ico(),'애플 캘린더');k.type='button';k.setAttribute('aria-label',`${fmt(r.film)} 촬영을 애플 캘린더 파일로 저장`);k.onclick=()=>put([r],`묵상촬영_${r.film}`);c.append(g,k);
     if(p)a.append(c,write(r));if(admin){const m=el('button','수정');m.type='button';m.onclick=()=>edit(r);c.append(m)}if(!p)a.append(c);
     if(DB.pages[r.air]){const b=el('button',null,'pg'),i=el('img');b.type='button';i.dataset.air=r.air;i.alt=`${fmt(r.air)} 묵상지, ${r.text}`;see.observe(i);b.append(i);b.onclick=()=>open(list.indexOf(r));a.append(b)}
     else a.append(el('div','묵상지 준비 중','pg no'));
