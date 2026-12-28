@@ -38,7 +38,7 @@ function put(rs,name){const a=el('a'),u=URL.createObjectURL(new Blob([ics(rs)],{
 const TO0='cdBeLLytVHDRuvmzVwR77QqFKDesgQz+emk2NuFq77PhzXZhP51hJhWpcVOY7zxdEbRn';let to0='',mf=null;const mto=()=>DB.mail?.to||to0;
 const canFile=f=>{try{return!!navigator.canShare?.({files:[f||new File(['x'],'x.pdf',{type:'application/pdf'})]})}catch{return false}},phone=matchMedia('(pointer:coarse)').matches;
 const mrow=()=>DB.rows.find(x=>x.id===$('mr').value);
-const mailSub=()=>{const r=mrow();return`매일의 묵상 원고 - ${r.name} 목사, ${r.text} (${fmt(r.air)} 송출)`};
+const mailSub=()=>{const r=mrow();return`매일의 묵상 오늘의 양식편 - ${r.name} 목사 (${fmt(r.air).replace(/\(.*/,'')} 송출)`};
 const mailBody=()=>{const r=mrow();return`안녕하세요. ${r.name} 목사입니다.\n매일의 묵상 원고를 첨부하여 보내드립니다.\n\n본문: ${r.text}\n촬영일: ${fmt(r.film)} ${r.time}\n송출일: ${fmt(r.air)}\n\n감사합니다.`};
 function links(){const q=encodeURIComponent,s=$('ms1').value.trim(),b=mailBody();$('mg').href=`https://mail.google.com/mail/?view=cm&fs=1&to=${q(mto())}&su=${q(s)}&body=${q(b)}`;$('ma2').href=`mailto:${mto()}?subject=${q(s)}&body=${q(b.replace(/\n/g,'\r\n'))}`}
 function mail(){const rs=DB.rows.filter(r=>r.name===st.name).sort((a,b)=>a.film.localeCompare(b.film)),n=rs.find(r=>r.film>=today);
@@ -51,6 +51,12 @@ $('mg').onclick=$('ma2').onclick=()=>{$('mm').textContent='열린 메일 창에 
 $('mfi').onchange=e=>{mf=e.target.files[0]||null;$('mm').textContent=mf&&!canFile(mf)?'이 파일은 휴대폰에서 바로 붙일 수 없습니다. 아래 메일 앱 열기로 보내 주세요.':''};
 $('mb').onclick=async()=>{if(!mf)return $('mm').textContent='원고 파일을 먼저 골라 주세요.';if(!canFile(mf))return $('mm').textContent='이 파일은 바로 붙일 수 없습니다. 아래 메일 앱 열기로 보내 주세요.';
   const c=copyTo();try{await navigator.share({files:[mf],title:$('ms1').value.trim(),text:mailBody()});$('mm').textContent='메일 앱에서 보내기까지 누르셔야 전송됩니다.'}catch(x){if(x?.name!=='AbortError')$('mm').textContent='열지 못했습니다. 아래 메일 앱 열기로 보내 주세요.'}await c};
+
+/* 원고 쓰기: 같은 주소의 렉시오에 일정을 넘겨 엽니다. 넘기는 내용은 # 뒤에 있어 서버로 가지 않습니다. */
+const write=r=>{const o={name:r.name,film:r.film,time:r.time,text:r.text==='미정'?'':r.text,air:r.air,to:mto()},b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+  let on=false;try{on=!!JSON.parse(ls.get('sw.mk')||'{}')[r.air+'|'+r.name]}catch{}
+  const a=el('a',on?'이어서 작성하기':'매일의 묵상 작성하기','wr');a.href='/lexio/app/#mk='+b;a.target='_blank';a.setAttribute('aria-label',`${fmt(r.air)} 송출 ${a.textContent}`);return a};
+addEventListener('pageshow',e=>{if(e.persisted&&DB)show()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&st.tab==='p'&&st.name&&!document.querySelector('dialog[open]'))show()});
 
 /* 화면 */
 const row=(c,t='td',k)=>{const r=el('tr',null,k);c.forEach((x,i)=>{const d=el(t);if(x instanceof Node)d.append(x);else{d.textContent=x;if(/\d+월|:\d\d ~|^[가-힣]{2,4}$/.test(x))d.className='n'}r.append(d)});return r};
@@ -83,7 +89,7 @@ function show(){
     const d=el('dl');for(const[k,v]of[['시간',r.time],['본문',r.text],['송출',fmt(r.air)]])d.append(el('dt',k),el('dd',v));a.append(d);
     const c=el('div',null,'cal'),g=el('a','구글');g.href=gcal(r);g.target='_blank';g.rel='noopener';g.setAttribute('aria-label',`${fmt(r.film)} 촬영을 구글 캘린더에 추가`);
     const k=el('button','애플');k.type='button';k.setAttribute('aria-label',`${fmt(r.film)} 촬영을 애플 캘린더 파일로 저장`);k.onclick=()=>put([r],`묵상촬영_${r.film}`);c.append(g,k);
-    if(admin){const m=el('button','수정');m.type='button';m.onclick=()=>edit(r);c.append(m)}a.append(c);
+    if(p)a.append(c,write(r));if(admin){const m=el('button','수정');m.type='button';m.onclick=()=>edit(r);c.append(m)}if(!p)a.append(c);
     if(DB.pages[r.air]){const b=el('button',null,'pg'),i=el('img');b.type='button';i.dataset.air=r.air;i.alt=`${fmt(r.air)} 묵상지, ${r.text}`;see.observe(i);b.append(i);b.onclick=()=>open(list.indexOf(r));a.append(b)}
     else a.append(el('div','묵상지 준비 중','pg no'));
     return a}));
@@ -266,6 +272,8 @@ const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,foot
     to0=await dec(un64(TO0)).then(b=>new TextDecoder().decode(b)).catch(()=>'');
     ls.set('muksang-k',k);if(h!==k||sc)history.replaceState(null,'','#'+k)}
   catch(e){console.error(e);if(e?.name==='OperationError'){ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
+  const V=new URLSearchParams(location.search).get('v'); // 렉시오 안에서 묵상지 한 장만 볼 때
+  if(V){const say=t=>document.body.replaceChildren(el('p',t));if(!DB.pages[V])return say('이 날의 묵상지가 아직 없습니다.');return picUrl(V).then(u=>{const i=el('img');i.src=u;i.alt='오늘의 양식 묵상지';i.style.cssText='display:block;width:100%';document.body.replaceChildren(i)}).catch(()=>say('묵상지를 불러오지 못했습니다.'))}
   try{const s=JSON.parse(ls.get('muksang-v2')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
   show();$('dt').hidden=false;ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});})();
 addEventListener('hashchange',()=>location.reload());
