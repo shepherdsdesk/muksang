@@ -84,9 +84,10 @@ function show(){
   calc();const A=st.tab==='a'&&admin;if(st.tab==='a'&&!admin)st.tab='p';
   if(!names.includes(st.name))st.name=null;if(!weeks.includes(st.week))st.week=weeks.find(w=>w>=today)||weeks.at(-1);
   $('h1').textContent=document.title=DB.title;$('ver').textContent=DB.ver;
-  $('ta').hidden=!admin;$('ta').setAttribute('aria-pressed',A);$('adm').hidden=!A;for(const i of['pick','hd','cards','tbl'])$(i).hidden=A;$('tt').setAttribute('aria-pressed',st.tab==='t');$('lg').textContent=admin?'관리자 나가기':'관리자';$('msg').textContent='';
+  $('ta').hidden=!admin;$('ta').setAttribute('aria-pressed',A);$('tr').setAttribute('aria-pressed',st.tab==='r');$('rq').hidden=st.tab!=='r';$('adm').hidden=!A;for(const i of['pick','hd','cards','tbl'])$(i).hidden=A;$('tt').setAttribute('aria-pressed',st.tab==='t');$('lg').textContent=admin?'관리자 나가기':'관리자';$('msg').textContent='';
   if(A){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);$('q').hidden=true;$('none').hidden=true;return adm()}
   if(st.tab==='t'){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);for(const i of['q','none','pick','cards','all','mo','qb'])$(i).hidden=true;return whole()}
+  if(st.tab==='r'){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);for(const i of['q','none','pick','hd','cards','tbl'])$(i).hidden=true;return draw()}
   const p=st.tab==='p',opts=p?hits():weeks;$('mo').hidden=$('qb').hidden=!(p&&st.name&&mto());
   $('tp').setAttribute('aria-pressed',p);$('tw').setAttribute('aria-pressed',!p);$('q').hidden=!p;$('pick').className=p?'':'w';
   $('pick').replaceChildren(...opts.map(o=>{const b=el('button',p?o:fmt(o));b.type='button';b.setAttribute('aria-pressed',o===(p?st.name:st.week));b.onclick=()=>{st[p?'name':'week']=o;save();show()};return b}));
@@ -140,7 +141,7 @@ async function enter(t){tok=t;if(!await rpc('mk_check',{p_t:t})){tok=null;ls.set
 let setup=null;
 const ask=t=>{$('th').textContent=setup?'관리자 비밀번호 정하기':'관리자 비밀번호';$('tn').hidden=!setup;$('t2w').hidden=!setup;$('t2').required=!!setup;$('tv').autocomplete=$('t2').autocomplete=setup?'new-password':'current-password';$('to').textContent=setup?'정하고 들어가기':'들어가기';say('ts',t);$('tv').value=$('t2').value='';if(!$('tk').open)$('tk').showModal();$('tv').focus()};
 $('lg').onclick=async()=>{
-  if(admin){admin=false;delete $('lk').dataset.t;skin(raw.look);run();return show()}
+  if(admin){admin=false;if(!mt)media=false;reqs();delete $('lk').dataset.t;skin(raw.look);run();return show()}
   const t=ls.get('muksang-s');if(!t)return ask('');
   $('lg').disabled=true;$('lg').textContent='여는 중';
   try{await enter(t);st.tab='a';show();scrollTo(0,0)}
@@ -280,7 +281,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.5.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.6.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -343,33 +344,66 @@ const was=x=>x.c.length?x.c.map(([k,a])=>`${k} ${pt(k,a)}에서 변경`).join(',
 function run(){
   const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));$('nw').hidden=!L.length||top!==self||raw.look?.bar==='off';
   const T=L.map(x=>`${call(x.r.name)}, ${x.r.film?`${fmt(x.r.film)} ${x.r.time.slice(0,5)} 촬영`:'촬영일 미정'}, ${x.r.text} (${was(x)})`);if(T.join()===ran)return;ran=T.join();
-  const one=()=>{const s=el('span');s.append(el('i',`바뀐 촬영 일정이 ${L.length}건 있습니다. 확인해 주세요.`),...T.map(t=>el('i',t)),el('i','촬영일 변경은 미디어팀에 문의해 주세요.','ask'));return s},b=one();b.setAttribute('aria-hidden','true');
+  const one=()=>{const s=el('span');s.append(el('i',`바뀐 촬영 일정이 ${L.length}건 있습니다. 확인해 주세요.`),...T.map(t=>el('i',t)),el('i','촬영일을 바꾸고 싶으시면 촬영일 변경 요청을 눌러 주세요.','ask'));return s},b=one();b.setAttribute('aria-hidden','true');
   $('nr').replaceChildren(one(),b);requestAnimationFrame(()=>$('nr').style.setProperty('--t',Math.max(12,$('nr').firstChild.offsetWidth/65)+'s'))}
 $('nb').onclick=()=>{const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));
   $('cg1').replaceChildren(...L.map(x=>{const l=el('li',null,x.r.name===st.name?'me':'');l.append(el('b',call(x.r.name)),el('span',x.r.film?`${fmt(x.r.film)} ${x.r.time}`:'촬영일 미정'),el('span',`${x.r.text}, ${fmt(x.r.air)} 송출`),el('small',was(x)));return l}));$('cg').showModal()};
 $('cg2').onclick=()=>$('cg').close();$('cg3').onclick=()=>{$('cg').close();askM()};
 
-/* 촬영일 변경 문의: 본인 메일로 미디어팀에. 본문과 송출일은 그대로 두고 촬영일만 묻습니다 */
-const qrow=()=>DB.rows.find(r=>r.id===$('qr').value),qway=()=>$('qd').querySelector('[name=qw]:checked').value,slot=r=>`${fmt(r.film)} ${r.time}`;
+/* 촬영일 변경 요청: 서버에 암호화해 올리면 미디어팀란에 뜹니다. 본문과 송출일은 그대로 두고 촬영일만 묻습니다 */
+const ST={new:'요청',see:'확인 중',done:'변경 완료',no:'변경 어려움'},qrow=()=>DB.rows.find(r=>r.id===$('qr').value),slot=r=>`${fmt(r.film)} ${r.time}`,ago=t=>new Date(Date.parse(t)+324e5).toISOString().slice(5,16).replace(/0?(\d+)-0?(\d+)T/,'$1월 $2일 ');
 const qopt=(v,t)=>{const o=el('option',t);o.value=v;return o},byDay=(a,b)=>(a.film+a.time).localeCompare(b.film+b.time);
-function qfill(){const L=DB.rows.filter(r=>r.film>today||r.film===today&&r.time.slice(-5)>MKS.hm()).sort(byDay),n=$('qn').value;
-  $('qr').replaceChildren(...L.filter(r=>r.name===n).map(r=>qopt(r.id,`${slot(r)} (${fmt(r.air)} 송출)`)));
-  $('qs').replaceChildren(qopt('','바꿀 촬영을 골라 주세요'),...L.filter(r=>r.name!==n).map(r=>qopt(r.id,`${slot(r)}, ${call(r.name)}`)));qlink()}
-function qask(){const d=$('qe').value,t=$('qh').value,x=DB.rows.find(r=>r.id===$('qs').value);
-  if(qway()==='swap')return x?`${call(x.name)} 촬영일(${slot(x)})과 맞바꾸기`:'';return d?`${fmt(d)}${t?` ${t}`:''}`:''}
-function qlink(){const r=qrow(),n=$('qn').value,q=encodeURIComponent,w=qway(),d=$('qe').value,ask=qask(),memo=$('qt').value.trim();
-  $('qmv').hidden=w!=='move';$('qsw').hidden=w!=='swap';$('qm').textContent='';
-  const on=d?DB.rows.filter(x=>x.film===d&&x.id!==r?.id).sort(byDay):[];
-  $('qi').textContent=!d?'':d<today?'지난 날짜입니다. 다시 골라 주세요.':on.length?`그날 이미 잡힌 촬영: ${on.map(x=>`${x.time} ${x.name}`).join(', ')}`:'그날은 아직 잡힌 촬영이 없습니다. 촬영할 수 있는 날인지는 미디어팀이 확인합니다.';
-  const s=`매일의 묵상 촬영일 변경 문의 - ${who(n)}`,b=`안녕하세요. ${who(n)}입니다.\n촬영일을 바꿀 수 있는지 문의드립니다.\n\n지금 촬영일: ${r?slot(r):'미정'}\n원하는 촬영일: ${ask}\n${memo?`사유: ${memo}\n`:''}\n${r?`본문(${r.text})과 송출일(${fmt(r.air)})은 그대로입니다.\n\n`:''}확인 부탁드립니다. 감사합니다.`;
+const seal=async o=>b64(await enc(new TextEncoder().encode(JSON.stringify(o)))),unseal=async t=>{try{return t?await unpack(un64(t)):null}catch{return null}};
+const own=()=>{try{return JSON.parse(ls.get('muksang-q'))||{}}catch{return{}}},ownSet=o=>ls.set('muksang-q',JSON.stringify(o));
+let rqOn=false; // 서버에 요청 보관함(server-requests.sql)이 있으면 켜집니다. 없으면 메일로 요청합니다
+let RQ=[],mt=ls.get('muksang-ms'),media=false,told=null;
+function qfill(){const L=DB.rows.filter(r=>r.name===$('qn').value&&(r.film>today||r.film===today&&r.time.slice(-5)>MKS.hm())).sort(byDay);$('qr').replaceChildren(...L.map(r=>qopt(r.id,`${slot(r)} (${fmt(r.air)} 송출)`)));qday()}
+function qday(){const d=$('qe').value,r=qrow(),on=d?DB.rows.filter(x=>x.film===d&&x.id!==r?.id).sort(byDay):[];$('qm').textContent='';
+  $('qi').textContent=!d?'':d<today?'지난 날짜입니다. 다시 골라 주세요.':on.length?`그날 이미 잡힌 촬영: ${on.map(x=>`${x.time} ${x.name}`).join(', ')}`:'그날은 아직 잡힌 촬영이 없습니다. 촬영할 수 있는 날인지는 미디어팀이 확인합니다.'}
+function qmail(r,want,memo){const q=encodeURIComponent,n=$('qn').value,s=`매일의 묵상 촬영일 변경 요청 - ${who(n)}`,b=`안녕하세요. ${who(n)}입니다.\n촬영일을 바꿀 수 있는지 문의드립니다.\n\n지금 촬영일: ${slot(r)}\n원하는 촬영일: ${want}\n${memo?`사유: ${memo}\n`:''}\n본문(${r.text})과 송출일(${fmt(r.air)})은 그대로입니다.\n\n확인 부탁드립니다. 감사합니다.`;
   $('qg').href=`https://mail.google.com/mail/?view=cm&fs=1&to=${q(mto())}&su=${q(s)}&body=${q(b)}`;$('qa').href=`mailto:${mto()}?subject=${q(s)}&body=${q(b.replace(/\n/g,'\r\n'))}`}
-function askM(){$('qn').replaceChildren(...names.map(n=>qopt(n,n)));if(st.name)$('qn').value=st.name;$('qt').value=$('qe').value=$('qh').value='';$('qe').min=today;$('qd').querySelector('[value=move]').checked=true;$('qto').textContent=`본문과 송출일은 그대로 두고 촬영일만 바꿉니다. 받는 곳: 미디어팀 ${mto()}`;qfill();$('qd').showModal()}
-$('qg').onclick=$('qa').onclick=e=>{const bad=!qrow()?'바꿀 촬영이 없습니다.':!qask()?(qway()==='swap'?'맞바꿀 촬영을 골라 주세요.':'원하는 날짜를 골라 주세요.'):qway()==='move'&&$('qe').value<today?'지난 날짜입니다. 다시 골라 주세요.':'';$('qm').textContent=bad||'열린 메일 창에서 보내기를 눌러 주세요. 미디어팀이 시트를 고치면 앱도 바뀝니다.';if(bad)e.preventDefault()};
-$('qb').onclick=askM;$('qn').onchange=qfill;$('qd').oninput=e=>{if(e.target!==$('qn'))qlink()};$('qc').onclick=()=>$('qd').close();
+function askM(){$('qn').replaceChildren(...names.map(n=>qopt(n,n)));if(st.name)$('qn').value=st.name;$('qt').value=$('qe').value=$('qh').value='';$('qe').min=today;$('q1').hidden=false;$('q2').hidden=true;$('qx').textContent=rqOn?'미디어팀에 요청 보내기':'메일로 요청하기';qfill();if(!$('qd').open)$('qd').showModal()}
+$('qb').onclick=askM;$('qn').onchange=qfill;$('qr').onchange=$('qe').onchange=$('qe').oninput=qday;
+$('qx').onclick=async()=>{const r=qrow(),d=$('qe').value,t=$('qh').value,memo=$('qt').value.trim();
+  if(!r)return say('qm','바꿀 촬영이 없습니다.');if(!d)return say('qm','원하는 날짜를 골라 주세요.');if(d<today)return say('qm','지난 날짜입니다. 다시 골라 주세요.');
+  const want=fmt(d)+(t?' '+t:'');qmail(r,want,memo);if(!rqOn){$('q1').hidden=true;$('q2').hidden=false;$('q3').textContent=`${slot(r)} → ${want}. 아래에서 본인 메일을 열어 보내기를 눌러 주세요.`;$('q4').textContent='';return}
+  $('qx').disabled=true;say('qm','보내는 중입니다.');let ok=false;
+  try{const k=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join(''),x=await rpc('mk_req_add',{p_body:await seal({name:r.name,air:r.air,film:r.film,time:r.time,text:r.text,d,t}),p_note:memo?await seal(memo):'',p_key:k},15000);
+    if(!x.ok)throw x;ok=true;const o=own();o[x.id]={k,u:''};ownSet(o);await reqs()}catch(e){console.error(e)}
+  $('qx').disabled=false;$('q1').hidden=true;$('q2').hidden=false;say('qm','');$('q3').textContent=ok?`요청을 보냈습니다. ${slot(r)} → ${want}. 미디어팀란에 올라갔고, 답이 오면 이 앱에서 알려 드립니다.`:'요청을 올리지 못했습니다. 아래 버튼으로 메일을 보내 주세요.';$('q4').textContent=ok?'급하시면 메일로도 알려 주세요.':''};
+async function reqs(){ // 요청 목록을 받고, 새 요청(미디어팀)이나 답(목사님)이 있으면 알립니다
+  let j;try{j=await rpc('mk_reqs',{p_t:mt||(admin?tok:'')||''},9000)}catch(e){console.warn(e);return false}
+  rqOn=true;$('tr').hidden=$('mbx').hidden=false;media=!!j.media;if(mt&&!media&&!admin){mt=null;ls.set('muksang-ms',null)}
+  RQ=(await Promise.all(j.list.map(async q=>({...q,b:await unseal(q.body),n:await unseal(q.note),a:await unseal(q.reply)})))).filter(q=>q.b?.name&&q.b.film&&q.b.d);
+  const nw=RQ.filter(q=>q.st==='new').length;$('tr').textContent='변경 요청'+(nw?` ${nw}`:'');
+  const o=own(),back=RQ.filter(q=>o[q.id]&&q.st!=='new'&&o[q.id].u!==q.upd);for(const q of back)o[q.id].u=q.upd;if(back.length)ownSet(o);
+  if(back.length&&!$('qd').open)bar('촬영일 변경 요청에 답이 왔습니다',back.map(q=>`${fmt(q.b.film)} 촬영: ${ST[q.st]}${q.a?`. ${q.a}`:''}`),[['요청 보기',()=>{shut();toR()}],['확인',shut]]);
+  if(media){const ids=RQ.filter(q=>q.st==='new').map(q=>q.id),fresh=told?ids.filter(i=>!told.has(i)):[];if(fresh.length){const t=RQ.filter(q=>fresh.includes(q.id)).map(q=>`${call(q.b.name)}: ${slot(q.b)} → ${wish(q.b)}`);bar('새 촬영일 변경 요청이 왔습니다',t,[['요청 보기',()=>{shut();toR()}],['확인',shut]]);try{if(document.hidden&&Notification.permission==='granted')new Notification('촬영일 변경 요청',{body:t.join('\n'),icon:'icon-192.png'})}catch{}}told=new Set(ids)}
+  if(st.tab==='r'&&!$('rq').contains(document.activeElement?.closest?.('textarea,select')))draw();return true}
+const wish=b=>fmt(b.d)+(b.t?' '+b.t:''),toR=()=>{st.tab='r';show();scrollTo(0,0)};
+function draw(){
+  $('rm').hidden=media;$('ro').hidden=!media||admin&&!mt;$('rs2').hidden=!media;$('rn').hidden=!media||!('Notification'in window)||Notification.permission!=='default';if(MKS.sheet)$('rs2').href=MKS.sheet();
+  $('rp').textContent=media?'요청을 확인하고 시트에서 촬영일을 고친 뒤, 상태와 답글을 남겨 주세요. 답글은 요청한 분의 앱에 알림으로 뜹니다.':'촬영일 변경 요청과 미디어팀의 답을 봅니다. 사유는 미디어팀만 볼 수 있습니다.';
+  const o=own();$('re').hidden=RQ.length>0;
+  $('rl2').replaceChildren(...RQ.map(q=>{const b=q.b,l=el('li'),h=el('div',null,'rh');h.append(el('b',call(b.name)),el('em',ST[q.st],'s-'+q.st),el('small',ago(q.made)));l.append(h);
+    const d=el('dl');for(const[k,v]of[['지금',slot(b)],['희망',wish(b)],['송출',`${fmt(b.air)}, ${b.text}`],...(q.n?[['사유',q.n]]:[]),...(q.a&&!media?[['답글',q.a]]:[])])d.append(el('dt',k),el('dd',v));l.append(d);
+    const now=DB.rows.find(r=>r.air===b.air&&r.name===b.name);if(now&&(now.film!==b.film||now.time!==b.time))l.append(el('p',`시트에 반영됨: ${slot(now)}`,'ok'));else if(q.st==='done')l.append(el('p',media?'시트의 촬영일이 아직 그대로입니다. 시트도 고쳐 주세요.':'곧 일정에 반영됩니다.','say2'));
+    if(media){const s=el('select'),t=el('textarea'),sv=el('button','답 저장','act'),m=el('p',null,'say2');s.setAttribute('aria-label','상태');s.append(...Object.entries(ST).map(([v,x])=>qopt(v,x)));s.value=q.st;t.rows=2;t.maxLength=500;t.placeholder='답글 (선택)';t.value=q.a||'';sv.type='button';
+      sv.onclick=async()=>{sv.disabled=true;m.textContent='저장 중입니다.';try{const x=await rpc('mk_req_set',{p_t:mt||tok,p_id:q.id,p_st:s.value,p_reply:t.value.trim()?await seal(t.value.trim()):''});if(!x.ok)throw x;sv.blur();await reqs();draw()}catch(e){console.error(e);sv.disabled=false;m.textContent='저장하지 못했습니다. 다시 눌러 주세요.'}};
+      const w=el('div',null,'two');w.append(s,sv);l.append(t,w,m)}
+    else if(o[q.id]&&q.st==='new'){const c=el('button','요청 취소');c.type='button';c.onclick=async()=>{if(!confirm('이 요청을 취소할까요?'))return;c.disabled=true;try{await rpc('mk_req_del',{p_id:q.id,p_key:o[q.id].k});const z=own();delete z[q.id];ownSet(z);await reqs();draw()}catch(e){console.error(e);c.disabled=false}};l.append(c)}
+    return l}))}
+$('tr').onclick=()=>{toR();reqs()};$('rm').onclick=()=>{$('mw').value='';say('mz','');$('ml').showModal();$('mw').focus()};$('mx2').onclick=()=>$('ml').close();
+$('mlf').onsubmit=async e=>{e.preventDefault();$('mgo').disabled=true;say('mz','확인 중입니다.');try{const x=await rpc('mk_media_login',{p_pw:$('mw').value},15000);if(x.ok){mt=x.t;ls.set('muksang-ms',mt);told=null;$('ml').close();await reqs();draw()}else say('mz',x.none?'미디어팀 비밀번호가 아직 없습니다. 관리자 화면에서 먼저 정해 주세요.':x.locked?'여러 번 틀려 10분 동안 잠겼습니다.':'비밀번호가 맞지 않습니다.')}catch(e){console.error(e);say('mz','연결하지 못했습니다. 다시 눌러 주세요.')}$('mw').value='';$('mgo').disabled=false};
+$('ro').onclick=async()=>{const t=mt;mt=null;media=false;ls.set('muksang-ms',null);rpc('mk_media_out',{p_t:t}).catch(()=>{});await reqs();draw()};
+$('rn').onclick=()=>Notification.requestPermission().then(draw);
+$('mb2').onclick=()=>busy($('mb2'),'ms2',async()=>{const p=$('mp1').value;if(p.length<6)return say('ms2','6자 이상으로 정해 주세요.');must(await rpc('mk_media_set',{p_t:tok,p_new:p}));$('mp1').value='';say('ms2','정했습니다. 미디어팀에 이 비밀번호를 알려 주세요.')});
+$('qc').onclick=()=>$('qd').close();
 function watch(){
   $('vn').textContent=VER;$('vb').onclick=()=>check(true);$('cm').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('contact@mokyangdesk.com')}catch{ok=false}bar(ok?'메일 주소를 복사했습니다.':'contact@mokyangdesk.com',[],[['확인',shut]],5000)};inst();
   const seen=ls.get('muksang-n');ls.set('muksang-n',VER);if(seen&&newer(VER,seen))news().then(n=>{if(n?.version===VER&&$('up').hidden)bar(`${VER}으로 업데이트했습니다`,n.notes,[['확인',shut]],15000)});
-  run();sky();sync(true);check();let last=Date.now();const go=()=>{if(document.hidden||Date.now()-last<30000)return;last=Date.now();today=MKS.today();sky();check();fresh().then(()=>sync())};
+  run();sky();sync(true);check();let last=Date.now();const go=()=>{if(document.hidden||Date.now()-last<30000)return;last=Date.now();today=MKS.today();sky();check();reqs();fresh().then(()=>sync())};
+  reqs();setInterval(()=>{if(media)reqs()},60000)
   setInterval(go,5*60000);document.addEventListener('visibilitychange',go);addEventListener('online',go)}
 
 for(const[k,t]of Object.entries(TH)){const l=el('label'),i=el('input'),c=el('i');i.type='radio';i.name='theme';i.value=k;c.style.background=t[1];l.append(i,c,el('span',t[0]));$('lt').append(l)}

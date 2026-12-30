@@ -34,5 +34,5 @@ function diff(s,base){ // 앞으로 찍을 일정 가운데 기준과 달라졌�
   for(const r of s.open){const o=B.get(r.air);if(o?.film>=d)out.push({r,c:[['촬영',[o.film,o.time],null]]})} // 정해졌던 촬영일이 지워진 것만
   return out.sort((a,b)=>((a.r.film||'0')+a.r.time).localeCompare((b.r.film||'0')+b.r.time))}
 const T=n=>cfg?.title?.[n]??''; // 목사, 전도사. 모르면 빈칸
-return{today:td,hm,setup,read,cached,mix,diff,call:n=>n+' '+T(n)+'님',role:T,get base(){return cfg?.rows||[]}}
+return{today:td,hm,sheet:()=>cfg?`https://docs.google.com/spreadsheets/d/${cfg.id}/edit#gid=${cfg.gid}`:'',setup,read,cached,mix,diff,call:n=>n+' '+T(n)+'님',role:T,get base(){return cfg?.rows||[]}}
 })();

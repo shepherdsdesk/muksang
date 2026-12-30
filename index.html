@@ -24,7 +24,7 @@ button{cursor:pointer;padding:0 8px}
 button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--on);font-weight:600}
 :focus-visible{outline:3px solid var(--key);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-#wr:empty{display:none}#qd .way{margin-bottom:12px}#qd .way label{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;padding:0 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);font-size:15px;cursor:pointer}#qd .way label:has(:checked){border-color:var(--key);box-shadow:inset 0 0 0 1px var(--key)}#qd .way input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--key)}#qd input[type=date],#qd input[type=time]{height:46px;-webkit-appearance:none;appearance:none}#qi,#qm{margin:0 0 12px;font-size:14px;color:var(--sub)}#qm{color:var(--key)}#qi:empty,#qm:empty{display:none}#qd{max-height:92vh;overflow:auto}</style></head><body><div id="nw" hidden><b>변경 알림</b><button id="nb" type="button" aria-label="바뀐 촬영 일정 모두 보기"><span id="nr"></span></button></div><main>
+#wr:empty{display:none}#qd input[type=date],#qd input[type=time]{height:46px;-webkit-appearance:none;appearance:none}#qd{max-height:92vh;overflow:auto}</style></head><body><div id="nw" hidden><b>변경 알림</b><button id="nb" type="button" aria-label="바뀐 촬영 일정 모두 보기"><span id="nr"></span></button></div><main>
 <div class="top" id="top"><h1 id="h1">매일의 묵상 촬영표</h1><div id="day"><b id="dy"></b><span id="wx" hidden><i id="wi"></i><span id="wt"></span><small id="wr"></small></span></div><button id="in" type="button" hidden>앱 설치</button></div>
 <form id="sl" hidden><p id="sm" role="status"></p><label for="si2">받으신 링크 붙여넣기</label><input id="si2" type="text" autocomplete="off" placeholder="https://"><button class="act" type="submit">열기</button></form>
 <style>
@@ -34,7 +34,7 @@ button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:va
 #pick.w{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
 #none{color:var(--sub);margin:8px 0}
 </style>
-<div class="tabs"><button id="tp" type="button">목사님별</button><button id="tw" type="button">주차별</button><button id="tt" type="button">전체 일정</button><button id="ta" type="button" hidden>관리</button></div>
+<div class="tabs"><button id="tp" type="button">목사님별</button><button id="tw" type="button">주차별</button><button id="tt" type="button">전체 일정</button><button id="tr" type="button" hidden>변경 요청</button><button id="ta" type="button" hidden>관리</button></div>
 <input id="q" type="search" placeholder="이름 검색 (초성도 가능: ㅇㅅㅈ)" aria-label="목사님 이름 검색" autocomplete="off">
 <div id="pick"></div><p id="none" hidden>일치하는 이름이 없습니다.</p>
 <style>
@@ -56,8 +56,8 @@ textarea{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--line);b
 #adm .lst span input{margin-top:6px}
 .lst input[type=checkbox]{width:20px;min-height:20px;height:20px;margin:2px 0 0;accent-color:var(--key)}
 [hidden]{display:none!important}
-#ed,#tk,#md,#ig,#cg,#qd{width:min(100% - 32px,440px);height:max-content;max-height:92%;margin:auto;border:1px solid var(--line);border-radius:8px;padding:20px;overflow:auto}
-#ed[open],#tk[open],#md[open],#ig[open],#cg[open],#qd[open]{display:block}#cg::backdrop,#qd::backdrop,#ig::backdrop,#ed::backdrop,#tk::backdrop,#md::backdrop{background:#0008}#ed form,#tk form,#md form{display:grid;gap:12px}#tk p,#md p{margin:0;font-size:15px}.stk{display:grid;gap:8px}.lk{display:grid;place-content:center;min-height:44px;border:1px solid var(--key);border-radius:6px;font-weight:600;text-decoration:none;color:var(--key)}#md .say{color:var(--key)}#tk a{color:var(--key)}#ed h2,#tk h2,#md h2{font-size:20px}
+#ed,#tk,#md,#ig,#cg,#qd,#ml{width:min(100% - 32px,440px);height:max-content;max-height:92%;margin:auto;border:1px solid var(--line);border-radius:8px;padding:20px;overflow:auto}
+#ed[open],#tk[open],#md[open],#ig[open],#cg[open],#qd[open],#ml[open]{display:block}#ml::backdrop,#cg::backdrop,#qd::backdrop,#ig::backdrop,#ed::backdrop,#tk::backdrop,#md::backdrop{background:#0008}#ed form,#tk form,#md form{display:grid;gap:12px}#tk p,#md p{margin:0;font-size:15px}.stk{display:grid;gap:8px}.lk{display:grid;place-content:center;min-height:44px;border:1px solid var(--key);border-radius:6px;font-weight:600;text-decoration:none;color:var(--key)}#md .say{color:var(--key)}#tk a{color:var(--key)}#ed h2,#tk h2,#md h2{font-size:20px}
 #ig h2{font-size:20px;margin-bottom:12px}#ig h3{padding:0}#ig h4{margin:12px 0 0;font-size:15px}#ig ol{margin:8px 0 12px;padding-left:22px}#ig li{margin:4px 0}#ig p{margin:0 0 12px;font-size:15px;color:var(--sub)}#ig summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0;font-size:15px}#ig .lk{margin-bottom:16px}#ic{width:100%;margin-top:8px}
 #up{position:fixed;left:16px;right:16px;bottom:16px;z-index:9;max-width:440px;margin:auto;padding:16px;border:1px solid var(--key);border-radius:8px;background:var(--bg);box-shadow:0 8px 30px #0004}#up ul{margin:8px 0 0;padding-left:20px;font-size:15px}#up ul:empty,#up p:empty{display:none}#up p{margin:8px 0 0;font-size:14px;color:var(--sub)}#ub{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:12px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -75,6 +75,7 @@ textarea{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--line);b
 <section><h2>오늘의 양식 PDF 추가</h2><p>쪽마다 적힌 날짜를 찾아 송출일에 맞춰 자동으로 넣습니다. 본문이 미정인 일정은 본문도 채웁니다.</p><label>PDF 파일<input id="pf" type="file" accept="application/pdf"></label><p class="say" id="s4" role="status"></p><button class="act" id="pr" type="button">PDF 넣기</button></section>
 <section class="wide" id="rv" hidden><h2>읽은 일정 확인</h2><p id="rs"></p><div class="lst" id="rl"></div><div class="two"><button id="rc" type="button">취소</button><button class="act" id="ra" type="button">선택한 일정 저장</button></div></section>
 <section class="wide"><h2>원고 메일</h2><label>받는 메일<input id="ma" type="email" maxlength="100"></label><p class="say" id="s6" role="status"></p><button class="act" id="mx" type="button">받는 메일 저장</button></section>
+<section class="wide" id="mbx" hidden><h2>미디어팀 비밀번호</h2><p>변경 요청에 답할 미디어팀이 쓰는 비밀번호입니다. 관리자 비밀번호와 다르게 정해 주세요.</p><label>새 비밀번호 (6자 이상)<input id="mp1" type="password" autocomplete="new-password"></label><p class="say" id="ms2" role="status"></p><button class="act" id="mb2" type="button">미디어팀 비밀번호 정하기</button></section>
 <section class="wide"><h2>비밀번호</h2><div class="two"><label>새 비밀번호<input id="p1" type="password" autocomplete="new-password"></label><label>한 번 더<input id="p2" type="password" autocomplete="new-password"></label></div><p class="say" id="s5" role="status"></p><div class="two"><button id="po" type="button">이 기기에서 로그아웃</button><button class="act" id="ps" type="button">비밀번호 바꾸기</button></div></section>
 <section class="wide" hidden><h2>일정 한 건 추가</h2><p id="gp"></p><div class="lst" id="gl"></div><button class="act" id="ad" type="button">새 일정 추가</button></section>
 </div>
@@ -103,8 +104,8 @@ dt{color:var(--sub)}dd{margin:0}
 #nb:hover #nr,#nb:focus-visible #nr{animation-play-state:paused}@keyframes nr{to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){#nr{animation:none;padding-left:12px}}
 article h3 em{margin-left:8px;padding:2px 8px;border-radius:4px;background:var(--key);color:var(--on);font-size:12px;font-style:normal;font-weight:600;vertical-align:2px}
-#cg h2,#qd h2{font-size:20px;margin-bottom:12px}#cg1{list-style:none;margin:0 0 12px;padding:0;max-height:56vh;overflow:auto}#cg1 li{display:grid;gap:2px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}#cg1 small{color:var(--sub);font-size:14px}#cg1 li.me b{color:var(--key)}
-#qd label{display:block;margin-bottom:12px;font-size:14px;color:var(--sub)}#qd select,#qd textarea,#qd input[type=date],#qd input[type=time]{display:block;width:100%;margin-top:4px;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;min-height:44px}#qto{margin:0 0 12px;font-size:14px;color:var(--sub);word-break:break-all}#qc{width:100%;margin-top:8px}
+#cg h2,#qd h2,#ml h2{font-size:20px;margin-bottom:12px}#cg1{list-style:none;margin:0 0 12px;padding:0;max-height:56vh;overflow:auto}#cg1 li{display:grid;gap:2px;padding:12px 0;border-top:1px solid var(--line);font-size:15px}#cg1 small{color:var(--sub);font-size:14px}#cg1 li.me b{color:var(--key)}
+#qd label,#ml label{display:block;margin-bottom:12px;font-size:14px;color:var(--sub)}#qd select,#qd textarea,#qd input[type=date],#qd input[type=time],#ml input{display:block;width:100%;margin-top:4px;box-sizing:border-box;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;min-height:44px}#qto{margin:0 0 12px;font-size:14px;color:var(--sub);word-break:break-all}#qc{width:100%;margin-top:8px}
 #msg{margin:0 0 12px;color:var(--key)}#msg:empty{display:none}
 .cal{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;padding:0 12px 12px}
 .cal>*{display:grid;place-content:center;min-height:44px;padding:0 4px;border:1px solid var(--line);border-radius:6px;font-size:14px;color:var(--key);text-decoration:none;text-align:center}
@@ -117,7 +118,8 @@ footer{margin-top:32px;color:var(--sub);font-size:14px}
 .cal{grid-auto-flow:row;grid-template-columns:1fr 1fr}.cal>:nth-child(3){grid-column:1/-1}
 @media(max-width:520px){.cal{grid-template-columns:1fr}.cal>a,.cal>button{font-size:12.5px}}
 </style>
-<div class="head" id="hd"><h2 id="ttl"></h2><p id="sum"></p><div class="ac"><button id="all" type="button" hidden>전체 일정 캘린더 파일로 저장</button><button id="mo" type="button" hidden>원고 메일 보내기</button><button id="qb" type="button" hidden>촬영일 변경 문의</button></div></div><p id="msg" role="status"></p>
+<section id="rq" hidden><div class="rt"><h2>촬영일 변경 요청</h2><p id="rp"></p><div class="ra"><button id="rm" type="button">미디어팀 들어가기</button><a class="lk" id="rs2" target="_blank" rel="noopener" hidden>시트 열어 고치기</a><button id="rn" type="button" hidden>이 컴퓨터로 알림 받기</button><button id="ro" type="button" hidden>미디어팀 나가기</button></div></div><p id="re" class="nt">아직 요청이 없습니다.</p><ul id="rl2"></ul></section>
+<div class="head" id="hd"><h2 id="ttl"></h2><p id="sum"></p><div class="ac"><button id="all" type="button" hidden>전체 일정 캘린더 파일로 저장</button><button id="mo" type="button" hidden>원고 메일 보내기</button><button id="qb" type="button" hidden>촬영일 변경 요청</button></div></div><p id="msg" role="status"></p>
 <style>
 #tbl{width:100%;border-collapse:collapse;margin-bottom:24px;font-size:15px}
 #tbl th,#tbl td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
@@ -149,12 +151,11 @@ button:disabled{opacity:.4;cursor:default}
 <div class="stk"><a class="lk" id="mg" target="_blank" rel="noopener">Gmail 열기</a><a class="lk" id="ma2">다른 메일 앱 열기</a><button type="button" id="mcp">받는 주소 복사</button></div><p class="say" id="mm" role="status"></p><button type="button" id="mc">닫기</button></form></dialog>
 <dialog id="ig" aria-labelledby="ih"><h2 id="ih">앱 설치, 바로가기 추가</h2><div id="ik" hidden><p>카카오톡 안에서는 설치할 수 없습니다. 먼저 사파리나 크롬으로 열어 주세요.</p><a class="lk" id="ix">사파리나 크롬으로 열기</a></div><div id="iw"></div><p>설치하면 아이콘으로 바로 열리고, 새 버전과 바뀐 일정은 저절로 반영됩니다.</p><details><summary>다른 기기에서 설치하기</summary><div id="io"></div></details><button type="button" id="ic">닫기</button></dialog>
 <aside id="up" role="status" hidden><b id="ut"></b><ul id="un"></ul><p id="uc"></p><div id="ub"></div></aside>
-<dialog id="cg" aria-labelledby="cgh"><h2 id="cgh">바뀐 촬영 일정</h2><ul id="cg1"></ul><div class="two"><button type="button" id="cg3">촬영일 변경 문의</button><button type="button" id="cg2">닫기</button></div></dialog>
-<dialog id="qd" aria-labelledby="qdh"><h2 id="qdh">촬영일 변경 문의</h2><p id="qto"></p><label>이름<select id="qn"></select></label><label>지금 촬영일<select id="qr"></select></label>
-<div class="two way" role="radiogroup" aria-label="바꾸는 방법"><label><input type="radio" name="qw" value="move" checked><span>다른 날짜로</span></label><label><input type="radio" name="qw" value="swap"><span>다른 분과 교환</span></label></div>
-<div id="qmv"><div class="two"><label>원하는 날짜<input id="qe" type="date"></label><label>원하는 시간 (선택)<input id="qh" type="time" step="600"></label></div><p id="qi" role="status"></p></div>
-<label id="qsw" hidden>맞바꿀 촬영<select id="qs"></select></label>
-<label>사유 (선택)<textarea id="qt" rows="2" maxlength="500"></textarea></label><p id="qm" role="status"></p><div class="two"><a class="lk" id="qg" target="_blank" rel="noopener">Gmail로 쓰기</a><a class="lk" id="qa">다른 메일 앱</a></div><button type="button" id="qc">닫기</button></dialog>
+<dialog id="cg" aria-labelledby="cgh"><h2 id="cgh">바뀐 촬영 일정</h2><ul id="cg1"></ul><div class="two"><button type="button" id="cg3">촬영일 변경 요청</button><button type="button" id="cg2">닫기</button></div></dialog>
+<dialog id="qd" aria-labelledby="qdh"><h2 id="qdh">촬영일 변경 요청</h2>
+<div id="q1"><p class="nt">본문과 송출일은 그대로 두고 촬영일만 바꿉니다.</p><label>이름<select id="qn"></select></label><label>지금 촬영일<select id="qr"></select></label><div class="two"><label>원하는 날짜<input id="qe" type="date"></label><label>원하는 시간 (선택)<input id="qh" type="time" step="600"></label></div><p id="qi" class="nt" role="status"></p><label>사유 (선택, 미디어팀만 봅니다)<textarea id="qt" rows="2" maxlength="500"></textarea></label><p id="qm" class="nt" role="status"></p><button type="button" class="act" id="qx">미디어팀에 요청 보내기</button></div>
+<div id="q2" hidden><p id="q3" role="status"></p><p id="q4" class="nt"></p><div class="two"><a class="lk" id="qg" target="_blank" rel="noopener">Gmail로 쓰기</a><a class="lk" id="qa">다른 메일 앱</a></div></div><button type="button" id="qc">닫기</button></dialog>
+<dialog id="ml" aria-labelledby="mlh"><h2 id="mlh">미디어팀 들어가기</h2><form id="mlf"><label>미디어팀 비밀번호<input id="mw" type="password" autocomplete="current-password" required></label><p id="mz" class="nt" role="status"></p><div class="two"><button type="button" id="mx2">닫기</button><button class="act" id="mgo" type="submit">들어가기</button></div></form></dialog>
 <dialog id="ed" aria-labelledby="et"><form id="ef"><h2 id="et">일정 수정</h2><label>목사님<input id="en" list="nl" required maxlength="20"></label><datalist id="nl"></datalist><label>촬영일<input id="ed1" type="date" required></label><div class="two"><label>시작<input id="e1" type="time" required></label><label>끝<input id="e2" type="time" required></label></div><label>본문<input id="ex" maxlength="80" placeholder="미정"></label><label>송출일<input id="ea" type="date" required></label><label>묵상지 이미지 바꾸기 (선택)<input id="ei" type="file" accept="image/png,image/jpeg,image/webp"></label><p class="say" id="es" role="status"></p><button class="act" type="submit" id="eo">저장</button><div class="two"><button type="button" id="ex2">삭제</button><button type="button" id="ec">닫기</button></div></form></dialog>
 <style>
 #dt{position:fixed;right:0;top:42%;z-index:5;writing-mode:vertical-rl;padding:18px 11px;border:0;border-radius:12px 0 0 12px;background:var(--key);color:var(--on);font-weight:700}
@@ -165,7 +166,12 @@ button:disabled{opacity:.4;cursor:default}
 #db table{width:100%;border-collapse:collapse;font-size:15px}#db td{padding:8px 0;border-top:1px solid var(--line);vertical-align:top}#db .n{white-space:nowrap;width:7em;color:var(--sub)}
 #dw footer{margin:0;padding:12px 16px;border-top:1px solid var(--line);font-size:15px}#dw a{color:var(--key);font-weight:600}
 @media(min-width:1100px){body.side main{margin-right:460px}}@media(max-width:1340px){main{padding-right:60px}}@media(max-width:600px){#dt{top:auto;bottom:16px;right:16px;writing-mode:horizontal-tb;border-radius:22px;padding:0 18px;box-shadow:0 3px 12px #0004}main{padding-right:16px;padding-bottom:88px}}
+.nt{margin:0 0 12px;font-size:14px;color:var(--sub)}.nt:empty,.say2:empty{display:none}#qm,#mz{color:var(--key)}#q1 #qx{width:100%}#q3{margin:0 0 12px}
+.rt h2{font-size:24px}.rt p{margin:4px 0 12px;color:var(--sub)}.ra{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:16px;border-bottom:2px solid var(--ink)}.ra>*{flex:0 1 220px;min-height:44px}.ra [hidden]{display:none}#rq{margin-top:24px}#re{margin-top:16px}#re[hidden]{display:none}
+#rl2{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}#rl2 li{display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--line);border-radius:6px}#rl2 dl{padding:0;flex:0 1 auto}#rl2 p{margin:0;font-size:14px;color:var(--sub)}#rl2 .ok{color:var(--key);font-weight:600}
+.rh{display:flex;align-items:center;gap:8px}.rh small{margin-left:auto;color:var(--sub);font-size:13px}.rh em{padding:2px 8px;border-radius:4px;border:1px solid var(--key);color:var(--key);font-size:12px;font-style:normal;font-weight:600}.rh .s-new{background:var(--key);color:var(--on)}.rh .s-no{border-color:var(--sub);color:var(--sub)}
+#rl2 textarea,#rl2 select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;min-height:44px}#rl2 .act{margin:0}@media(max-width:520px){#rl2{grid-template-columns:1fr}.ra>*{flex:1 1 100%}}
 </style>
 <button id="dt" type="button" hidden>새벽기도</button>
 <aside id="dw" aria-label="새벽기도 일정" hidden><header><h2>새벽기도 일정</h2><button id="dx" type="button">닫기</button></header><div class="dc"><button id="dp" type="button" aria-label="이전 해">&lt;</button><span id="dyr"></span><button id="dn" type="button" aria-label="다음 해">&gt;</button><select id="ds" aria-label="목사님 선택"></select></div><div id="db"></div><footer>보기만 됩니다. 고치려면 <a href="/shepherds-desk/dawn-scheduler/" target="_blank" rel="noopener">새벽기도 앱 열기</a></footer></aside>
-<script src="sheet.js?v=2"></script><script src="app.js?v=22"></script></body></html>
+<script src="sheet.js?v=3"></script><script src="app.js?v=23"></script></body></html>
