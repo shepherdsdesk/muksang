@@ -280,7 +280,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.4.2',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.5.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -343,19 +343,29 @@ const was=x=>x.c.length?x.c.map(([k,a])=>`${k} ${pt(k,a)}에서 변경`).join(',
 function run(){
   const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));$('nw').hidden=!L.length||top!==self||raw.look?.bar==='off';
   const T=L.map(x=>`${call(x.r.name)}, ${x.r.film?`${fmt(x.r.film)} ${x.r.time.slice(0,5)} 촬영`:'촬영일 미정'}, ${x.r.text} (${was(x)})`);if(T.join()===ran)return;ran=T.join();
-  const one=()=>{const s=el('span');s.append(el('i',`바뀐 촬영 일정이 ${L.length}건 있습니다. 확인해 주세요.`),...T.map(t=>el('i',t)),el('i','일정 변경은 미디어팀에 문의해 주세요.','ask'));return s},b=one();b.setAttribute('aria-hidden','true');
+  const one=()=>{const s=el('span');s.append(el('i',`바뀐 촬영 일정이 ${L.length}건 있습니다. 확인해 주세요.`),...T.map(t=>el('i',t)),el('i','촬영일 변경은 미디어팀에 문의해 주세요.','ask'));return s},b=one();b.setAttribute('aria-hidden','true');
   $('nr').replaceChildren(one(),b);requestAnimationFrame(()=>$('nr').style.setProperty('--t',Math.max(12,$('nr').firstChild.offsetWidth/65)+'s'))}
 $('nb').onclick=()=>{const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));
   $('cg1').replaceChildren(...L.map(x=>{const l=el('li',null,x.r.name===st.name?'me':'');l.append(el('b',call(x.r.name)),el('span',x.r.film?`${fmt(x.r.film)} ${x.r.time}`:'촬영일 미정'),el('span',`${x.r.text}, ${fmt(x.r.air)} 송출`),el('small',was(x)));return l}));$('cg').showModal()};
 $('cg2').onclick=()=>$('cg').close();$('cg3').onclick=()=>{$('cg').close();askM()};
 
-/* 일정 변경 문의: 본인 메일로 미디어팀에 */
-const qrow=()=>DB.rows.find(r=>r.id===$('qr').value);
-function qfill(){const L=DB.rows.filter(r=>r.name===$('qn').value&&r.film>=today).sort((a,b)=>a.film.localeCompare(b.film));$('qr').replaceChildren(...L.map(r=>{const o=el('option',`${fmt(r.film)} ${r.time}, ${r.text}`);o.value=r.id;return o}));qlink()}
-function qlink(){const r=qrow(),n=$('qn').value,q=encodeURIComponent,s=`매일의 묵상 촬영 일정 변경 문의 - ${who(n)}`,b=`안녕하세요. ${who(n)}입니다.\n촬영 일정 변경이 가능한지 문의드립니다.\n\n${r?`지금 일정: ${fmt(r.film)} ${r.time}\n본문: ${r.text}\n송출일: ${fmt(r.air)}\n\n`:''}${$('qt').value.trim()?`요청 내용: ${$('qt').value.trim()}\n\n`:''}감사합니다.`;
+/* 촬영일 변경 문의: 본인 메일로 미디어팀에. 본문과 송출일은 그대로 두고 촬영일만 묻습니다 */
+const qrow=()=>DB.rows.find(r=>r.id===$('qr').value),qway=()=>$('qd').querySelector('[name=qw]:checked').value,slot=r=>`${fmt(r.film)} ${r.time}`;
+const qopt=(v,t)=>{const o=el('option',t);o.value=v;return o},byDay=(a,b)=>(a.film+a.time).localeCompare(b.film+b.time);
+function qfill(){const L=DB.rows.filter(r=>r.film>today||r.film===today&&r.time.slice(-5)>MKS.hm()).sort(byDay),n=$('qn').value;
+  $('qr').replaceChildren(...L.filter(r=>r.name===n).map(r=>qopt(r.id,`${slot(r)} (${fmt(r.air)} 송출)`)));
+  $('qs').replaceChildren(qopt('','바꿀 촬영을 골라 주세요'),...L.filter(r=>r.name!==n).map(r=>qopt(r.id,`${slot(r)}, ${call(r.name)}`)));qlink()}
+function qask(){const d=$('qe').value,t=$('qh').value,x=DB.rows.find(r=>r.id===$('qs').value);
+  if(qway()==='swap')return x?`${call(x.name)} 촬영일(${slot(x)})과 맞바꾸기`:'';return d?`${fmt(d)}${t?` ${t}`:''}`:''}
+function qlink(){const r=qrow(),n=$('qn').value,q=encodeURIComponent,w=qway(),d=$('qe').value,ask=qask(),memo=$('qt').value.trim();
+  $('qmv').hidden=w!=='move';$('qsw').hidden=w!=='swap';$('qm').textContent='';
+  const on=d?DB.rows.filter(x=>x.film===d&&x.id!==r?.id).sort(byDay):[];
+  $('qi').textContent=!d?'':d<today?'지난 날짜입니다. 다시 골라 주세요.':on.length?`그날 이미 잡힌 촬영: ${on.map(x=>`${x.time} ${x.name}`).join(', ')}`:'그날은 아직 잡힌 촬영이 없습니다. 촬영할 수 있는 날인지는 미디어팀이 확인합니다.';
+  const s=`매일의 묵상 촬영일 변경 문의 - ${who(n)}`,b=`안녕하세요. ${who(n)}입니다.\n촬영일을 바꿀 수 있는지 문의드립니다.\n\n지금 촬영일: ${r?slot(r):'미정'}\n원하는 촬영일: ${ask}\n${memo?`사유: ${memo}\n`:''}\n${r?`본문(${r.text})과 송출일(${fmt(r.air)})은 그대로입니다.\n\n`:''}확인 부탁드립니다. 감사합니다.`;
   $('qg').href=`https://mail.google.com/mail/?view=cm&fs=1&to=${q(mto())}&su=${q(s)}&body=${q(b)}`;$('qa').href=`mailto:${mto()}?subject=${q(s)}&body=${q(b.replace(/\n/g,'\r\n'))}`}
-function askM(){$('qn').replaceChildren(...names.map(n=>el('option',n)));if(st.name)$('qn').value=st.name;$('qt').value='';$('qto').textContent=`받는 곳: 미디어팀 ${mto()}`;qfill();$('qd').showModal()}
-$('qb').onclick=askM;$('qn').onchange=qfill;$('qr').onchange=$('qt').oninput=qlink;$('qc').onclick=()=>$('qd').close();
+function askM(){$('qn').replaceChildren(...names.map(n=>qopt(n,n)));if(st.name)$('qn').value=st.name;$('qt').value=$('qe').value=$('qh').value='';$('qe').min=today;$('qd').querySelector('[value=move]').checked=true;$('qto').textContent=`본문과 송출일은 그대로 두고 촬영일만 바꿉니다. 받는 곳: 미디어팀 ${mto()}`;qfill();$('qd').showModal()}
+$('qg').onclick=$('qa').onclick=e=>{const bad=!qrow()?'바꿀 촬영이 없습니다.':!qask()?(qway()==='swap'?'맞바꿀 촬영을 골라 주세요.':'원하는 날짜를 골라 주세요.'):qway()==='move'&&$('qe').value<today?'지난 날짜입니다. 다시 골라 주세요.':'';$('qm').textContent=bad||'열린 메일 창에서 보내기를 눌러 주세요. 미디어팀이 시트를 고치면 앱도 바뀝니다.';if(bad)e.preventDefault()};
+$('qb').onclick=askM;$('qn').onchange=qfill;$('qd').oninput=e=>{if(e.target!==$('qn'))qlink()};$('qc').onclick=()=>$('qd').close();
 function watch(){
   $('vn').textContent=VER;$('vb').onclick=()=>check(true);$('cm').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('contact@mokyangdesk.com')}catch{ok=false}bar(ok?'메일 주소를 복사했습니다.':'contact@mokyangdesk.com',[],[['확인',shut]],5000)};inst();
   const seen=ls.get('muksang-n');ls.set('muksang-n',VER);if(seen&&newer(VER,seen))news().then(n=>{if(n?.version===VER&&$('up').hidden)bar(`${VER}으로 업데이트했습니다`,n.notes,[['확인',shut]],15000)});
