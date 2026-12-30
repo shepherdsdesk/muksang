@@ -21,9 +21,13 @@ const urls=new Map(),picUrl=air=>{const p=DB.pages[air];if(!urls.has(p.f))urls.s
 const see=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){see.unobserve(e.target);picUrl(e.target.dataset.air).then(u=>e.target.src=u).catch(()=>e.target.alt='이미지를 불러오지 못했습니다. 새로 고쳐 주세요.')}},{rootMargin:'400px'});
 
 let working=false,DB,names,weeks,admin=false,tok=null,readRows=[],list=[],at=0,st={tab:'p',name:null,week:null};
-const calc=()=>{names=[...new Set(DB.rows.map(r=>r.name))].sort((a,b)=>a.localeCompare(b,'ko'));weeks=[...new Set(DB.rows.map(r=>r.film))].sort()};
-const save=()=>{if(st.name&&DB)ls.set('muksang-m',JSON.stringify(sig(st.name)))}; // 화면은 늘 빈 이름으로 시작하고, 일정이 바뀌었는지 견줄 내용만 남깁니다
-const hits=()=>{const q=$('q').value.replace(/\s|목사님?/g,'');return names.filter(x=>x.includes(q)||cho(x).includes(q))};
+const calc=()=>{names=[...new Set(DB.rows.map(r=>r.name))].sort((a,b)=>a.localeCompare(b,'ko'));weeks=[...new Set(soon(DB.rows).map(r=>r.film))].sort()};
+const save=()=>{ls.set('muksang-v2',JSON.stringify({name:st.name}));if(st.name&&DB)ls.set('muksang-m2',JSON.stringify(sig(st.name)))}; // 이 기기에만 남습니다. 링크에는 이름이 들어가지 않습니다
+// 일정은 미디어팀 시트가 원본입니다. 서버에는 묵상지와 설정만 두고 씁니다
+let raw=null,SH=null;const call=n=>MKS.call(n),who=n=>(n+' '+MKS.role(n)).trim(),base=()=>raw?.base?.rows||MKS.base;
+const use=d=>{raw=d;const b=base();DB=!b.length?d:{...d,rows:SH?MKS.mix(SH,b):b.filter(r=>r.film),ver:SH?.ver||d.ver}};
+const chg=()=>SH?MKS.diff(SH,base()):[];
+const hits=()=>{const q=$('q').value.replace(/\s|목사님?|전도사님?/g,'');return names.filter(x=>x.includes(q)||cho(x).includes(q))};
 
 /* 캘린더 */
 const utc=(r,i)=>{const[y,m,d]=r.film.split('-').map(Number),[h,n]=r.time.split(' ~ ')[i].split(':').map(Number);return new Date(Date.UTC(y,m-1,d,h-9,n)).toISOString().replace(/[-:]|\.\d+/g,'')};
@@ -38,8 +42,8 @@ function put(rs,name){const a=el('a'),u=URL.createObjectURL(new Blob([ics(rs)],{
 const TO0='cdBeLLytVHDRuvmzVwR77QqFKDesgQz+emk2NuFq77PhzXZhP51hJhWpcVOY7zxdEbRn';let to0='',mf=null;const mto=()=>DB.mail?.to||to0;
 const canFile=f=>{try{return!!navigator.canShare?.({files:[f||new File(['x'],'x.pdf',{type:'application/pdf'})]})}catch{return false}},phone=matchMedia('(pointer:coarse)').matches;
 const mrow=()=>DB.rows.find(x=>x.id===$('mr').value);
-const mailSub=()=>{const r=mrow();return`매일의 묵상 오늘의 양식편 - ${r.name} 목사 (${fmt(r.air).replace(/\(.*/,'')} 송출)`};
-const mailBody=()=>{const r=mrow();return`안녕하세요. ${r.name} 목사입니다.\n매일의 묵상 원고를 첨부하여 보내드립니다.\n\n본문: ${r.text}\n촬영일: ${fmt(r.film)} ${r.time}\n송출일: ${fmt(r.air)}\n\n감사합니다.`};
+const mailSub=()=>{const r=mrow();return`매일의 묵상 오늘의 양식편 - ${who(r.name)} (${fmt(r.air).replace(/\(.*/,'')} 송출)`};
+const mailBody=()=>{const r=mrow();return`안녕하세요. ${who(r.name)}입니다.\n매일의 묵상 원고를 첨부하여 보내드립니다.\n\n본문: ${r.text}\n촬영일: ${fmt(r.film)} ${r.time}\n송출일: ${fmt(r.air)}\n\n감사합니다.`};
 function links(){const q=encodeURIComponent,s=$('ms1').value.trim(),b=mailBody();$('mg').href=`https://mail.google.com/mail/?view=cm&fs=1&to=${q(mto())}&su=${q(s)}&body=${q(b)}`;$('ma2').href=`mailto:${mto()}?subject=${q(s)}&body=${q(b.replace(/\n/g,'\r\n'))}`}
 function mail(){const rs=DB.rows.filter(r=>r.name===st.name).sort((a,b)=>a.film.localeCompare(b.film)),n=rs.find(r=>r.film>=today);
   $('mr').replaceChildren(...rs.map(r=>{const o=el('option',`${fmt(r.film)} 촬영, ${r.text}`);o.value=r.id;return o}));if(n)$('mr').value=n.id;
@@ -53,8 +57,10 @@ $('mb').onclick=async()=>{if(!mf)return $('mm').textContent='원고 파일을 �
   const c=copyTo();try{await navigator.share({files:[mf],title:$('ms1').value.trim(),text:mailBody()});$('mm').textContent='메일 앱에서 보내기까지 누르셔야 전송됩니다.'}catch(x){if(x?.name!=='AbortError')$('mm').textContent='열지 못했습니다. 아래 메일 앱 열기로 보내 주세요.'}await c};
 
 /* 원고 쓰기: 같은 주소의 렉시오에 일정을 넘겨 엽니다. 넘기는 내용은 # 뒤에 있어 서버로 가지 않습니다. */
-const write=r=>{const o={name:r.name,film:r.film,time:r.time,text:r.text==='미정'?'':r.text,air:r.air,to:mto(),k:ls.get('muksang-k')||''},b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
-  let on=false;try{on=!!JSON.parse(ls.get('sw.mk')||'{}')[r.air+'|'+r.name]}catch{}
+// 이 기기의 렉시오에 실제로 쓴 글이 있는 원고만 '이어서'로 보여 줍니다
+const drafts=()=>{const o=new Set();try{if(ls.get('sw.mk'))for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('sw.s.'))continue;const s=JSON.parse(localStorage.getItem(k));if(s?.mk&&((s.title||'').trim()||s.blocks?.some(b=>(b.text||'').trim())))o.add(s.mk.air+'|'+s.mk.name)}}catch{}return o};
+const write=r=>{const o={name:r.name,role:MKS.role(r.name),film:r.film,time:r.time,text:r.text==='미정'?'':r.text,air:r.air,to:mto(),k:ls.get('muksang-k')||''},b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+  const on=drafts().has(r.air+'|'+r.name);
   const a=el('a',on?'이어서 작성하기':'매일의 묵상 작성하기','wr');a.href='/lexio/app/#mk='+b;a.target='_blank';a.setAttribute('aria-label',`${fmt(r.air)} 송출 ${a.textContent}`);return a};
 addEventListener('pageshow',e=>{if(e.persisted&&DB)show()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&st.tab==='p'&&st.name&&!document.querySelector('dialog[open]'))show()});
 
@@ -62,40 +68,41 @@ addEventListener('pageshow',e=>{if(e.persisted&&DB)show()});document.addEventLis
 const ico=f=>{const i=el('img');i.src=f+'.png';i.alt='';i.width=i.height=16;return i};
 const row=(c,t='td',k)=>{const r=el('tr',null,k);c.forEach((x,i)=>{const d=el(t);if(x instanceof Node)d.append(x);else{d.textContent=x;if(/\d+월|:\d\d ~|^[가-힣]{2,4}$/.test(x))d.className='n'}r.append(d)});return r};
 const look=r=>{if(!DB.pages[r.air])return el('span',r.text);const b=el('button',r.text);b.type='button';b.setAttribute('aria-label',`${r.text} 묵상지 보기`);b.onclick=()=>open(list.indexOf(r));return b};
+const soon=L=>{const f=L.filter(r=>r.film>=today);return f.length?f:[...L]};
 function whole(){
-  const all=[...DB.rows].sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));list=all.filter(r=>DB.pages[r.air]);
-  $('ttl').textContent='전체 일정';$('sum').textContent=`목사님 ${names.length}명, 촬영 ${all.length}건.`+(st.name?` 진한 줄은 ${st.name} 목사님 일정입니다.`:'');
+  const all=soon(DB.rows).sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));list=all.filter(r=>DB.pages[r.air]);
+  $('ttl').textContent='전체 일정';$('sum').textContent=`${new Set(all.map(r=>r.name)).size}명, 남은 촬영 ${all.length}건.`+(st.name?` 진한 줄은 ${call(st.name)} 일정입니다.`:'');
   const o=[];for(const w of weeks){const g=el('tr',null,'g'),h=el('th',fmt(w)+' 촬영');h.colSpan=4;g.append(h);o.push(g,...all.filter(r=>r.film===w).map(r=>row([r.time,r.name,look(r),fmt(r.air)],'td',r.name===st.name?'me':'')))}
-  $('tbl').replaceChildren(row(['시간','목사님','본문','송출일'],'th'),...o)}
+  $('tbl').replaceChildren(row(['시간','이름','본문','송출일'],'th'),...o)}
 function show(){
   calc();const A=st.tab==='a'&&admin;if(st.tab==='a'&&!admin)st.tab='p';
   if(!names.includes(st.name))st.name=null;if(!weeks.includes(st.week))st.week=weeks.find(w=>w>=today)||weeks.at(-1);
   $('h1').textContent=document.title=DB.title;$('ver').textContent=DB.ver;
   $('ta').hidden=!admin;$('ta').setAttribute('aria-pressed',A);$('adm').hidden=!A;for(const i of['pick','hd','cards','tbl'])$(i).hidden=A;$('tt').setAttribute('aria-pressed',st.tab==='t');$('lg').textContent=admin?'관리자 나가기':'관리자';$('msg').textContent='';
   if(A){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);$('q').hidden=true;$('none').hidden=true;return adm()}
-  if(st.tab==='t'){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);for(const i of['q','none','pick','cards','all','mo'])$(i).hidden=true;return whole()}
-  const p=st.tab==='p',opts=p?hits():weeks;$('mo').hidden=!(p&&st.name&&mto());
+  if(st.tab==='t'){$('tp').setAttribute('aria-pressed',false);$('tw').setAttribute('aria-pressed',false);for(const i of['q','none','pick','cards','all','mo','qb'])$(i).hidden=true;return whole()}
+  const p=st.tab==='p',opts=p?hits():weeks;$('mo').hidden=$('qb').hidden=!(p&&st.name&&mto());
   $('tp').setAttribute('aria-pressed',p);$('tw').setAttribute('aria-pressed',!p);$('q').hidden=!p;$('pick').className=p?'':'w';
   $('pick').replaceChildren(...opts.map(o=>{const b=el('button',p?o:fmt(o));b.type='button';b.setAttribute('aria-pressed',o===(p?st.name:st.week));b.onclick=()=>{st[p?'name':'week']=o;save();show()};return b}));
   $('none').hidden=opts.length>0;
   if(p&&!st.name){$('ttl').textContent='이름을 골라 주세요';$('sum').textContent='이름을 누르거나 검색하면 일정과 묵상지가 나옵니다.';$('all').hidden=$('tbl').hidden=true;$('cards').replaceChildren();return}
   const rows=DB.rows.filter(r=>p?r.name===st.name:r.film===st.week).sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));
-  $('ttl').textContent=p?st.name+' 목사님':fmt(st.week)+' 촬영';
-  const nx=rows.find(r=>r.film>=today);
-  $('sum').textContent=p?`촬영 ${rows.length}회`+(nx?`, 다음 촬영 ${fmt(nx.film)} ${nx.time}`:''):`${rows.length}명, ${rows[0].time.slice(0,5)}부터 ${rows.at(-1).time.slice(-5)}까지`;
+  $('ttl').textContent=p?call(st.name):fmt(st.week)+' 촬영';
+  const left=r=>r.film>today||r.film===today&&r.time.slice(-5)>=new Date().toTimeString().slice(0,5),nx=rows.find(left),un=p&&SH?SH.open.filter(r=>r.name===st.name).length:0,ch=new Set(chg().map(x=>x.r.air));
+  $('sum').textContent=p?`남은 촬영 ${rows.filter(left).length}회`+(nx?`, 다음 촬영 ${fmt(nx.film)} ${nx.time}`:'')+(un?`. 촬영일 미정 ${un}회`:''):`${rows.length}명, ${rows[0].time.slice(0,5)}부터 ${rows.at(-1).time.slice(-5)}까지`;
   $('all').hidden=!p;$('all').onclick=()=>put(rows,`묵상촬영_${st.name}`);
-  list=rows.filter(r=>DB.pages[r.air]);$('tbl').hidden=!p;if(p)$('tbl').replaceChildren(row(['촬영일','시간','본문','송출일'],'th'),...rows.map(r=>row([fmt(r.film),r.time,look(r),fmt(r.air)])));
-  $('cards').replaceChildren(...rows.map(r=>{
-    const a=el('article');a.append(el('h3',p?fmt(r.film):r.name+' 목사님'));
-    const d=el('dl');for(const[k,v]of[['시간',r.time],['본문',r.text],['송출',fmt(r.air)]])d.append(el('dt',k),el('dd',v));a.append(d);
+  list=rows.filter(r=>DB.pages[r.air]);$('tbl').hidden=!p;if(p)$('tbl').replaceChildren(row(['촬영일','시간','본문','송출일'],'th'),...rows.map(r=>row([fmt(r.film),r.time,look(r),fmt(r.air)],'td',r.film<today?'old':'')));
+  $('cards').replaceChildren(...(p?soon(rows):rows).map(r=>{
+    const a=el('article');const h=el('h3',p?fmt(r.film):call(r.name));if(ch.has(r.air))h.append(el('em','변경'));a.append(h);
+    const d=el('dl');for(const[k,v]of[['시간',r.time],['본문',r.text],['송출',fmt(r.air)],...(r.note?[['비고',r.note]]:[])])d.append(el('dt',k),el('dd',v));a.append(d);
     const c=el('div',null,'cal'),g=el('a');g.append(ico('cal-google'),'구글 캘린더');g.href=gcal(r);g.target='_blank';g.rel='noopener';g.setAttribute('aria-label',`${fmt(r.film)} 촬영을 구글 캘린더에 추가`);
     const k=el('button');k.append(ico('cal-apple'),'애플 캘린더');k.type='button';k.setAttribute('aria-label',`${fmt(r.film)} 촬영을 애플 캘린더 파일로 저장`);k.onclick=()=>put([r],`묵상촬영_${r.film}`);c.append(g,k);
-    if(p)a.append(c,write(r));if(admin){const m=el('button','수정');m.type='button';m.onclick=()=>edit(r);c.append(m)}if(!p)a.append(c);
+    if(p)a.append(c,write(r));if(!p)a.append(c);
     if(DB.pages[r.air]){const b=el('button',null,'pg'),i=el('img');b.type='button';i.dataset.air=r.air;i.alt=`${fmt(r.air)} 묵상지, ${r.text}`;see.observe(i);b.append(i);b.onclick=()=>open(list.indexOf(r));a.append(b)}
     else a.append(el('div','묵상지 준비 중','pg no'));
     return a}));
 }
-function open(i){at=i;const r=list[i];$('im').removeAttribute('src');picUrl(r.air).then(u=>{if(list[at]===r)$('im').src=u}).catch(()=>{});$('im').alt=r.text+' 묵상지';$('cap').textContent=`${r.name} 목사님, ${r.text}`;$('pv').disabled=i<1;$('nx').disabled=i>list.length-2;big(false);$('v').scrollTop=0;if(!$('dlg').open)$('dlg').showModal()}
+function open(i){at=i;const r=list[i];$('im').removeAttribute('src');picUrl(r.air).then(u=>{if(list[at]===r)$('im').src=u}).catch(()=>{});$('im').alt=r.text+' 묵상지';$('cap').textContent=`${call(r.name)}, ${r.text}`;$('pv').disabled=i<1;$('nx').disabled=i>list.length-2;big(false);$('v').scrollTop=0;if(!$('dlg').open)$('dlg').showModal()}
 const big=b=>{$('v').classList.toggle('big',b);$('zm').textContent=b?'맞춤':'확대'};
 const go=d=>{if(list[at+d])open(at+d)};
 for(const[i,t]of[['tp','p'],['tw','w'],['tt','t'],['ta','a']])$(i).onclick=()=>{st.tab=t;save();show()};
@@ -113,7 +120,7 @@ async function commit(fn){
   for(let n=0;;n++){
     const{rev,d}=await latest(),old=new Set(Object.values(d.pages).map(p=>p.f));fn(d);const keep=new Set(Object.values(d.pages).map(p=>p.f));
     const r=await rpc('mk_save',{p_t:tok,p_rev:rev,p_body:await b64(await enc(new TextEncoder().encode(JSON.stringify(d)))),p_drop:[...old].filter(f=>!keep.has(f))});
-    if(r.conflict&&n<3)continue;must(r);DB=d;return}
+    if(r.conflict&&n<3)continue;must(r);use(d);return}
 }
 const newF=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function upPic(b){const buf=await b.arrayBuffer(),f=newF();must(await rpc('mk_put',{p_t:tok,p_id:f,p_body:await b64(await enc(buf))}));urls.set(f,Promise.resolve(URL.createObjectURL(b)));return{f,type:b.type}}
@@ -123,7 +130,7 @@ const say=(i,t)=>$(i).textContent=t,why=e=>({401:'로그인이 풀렸습니다. 
 const LIVE='저장했습니다. 다른 분들은 새로 고치면 바로 보입니다.';
 const busy=async(b,s,f)=>{if(working)return say(s,'앞의 작업이 끝난 뒤 다시 눌러 주세요.');working=b.disabled=true;try{await f()}catch(e){console.error(e);say(s,why(e))}working=b.disabled=false};
 addEventListener('beforeunload',e=>{if(working)e.preventDefault()});
-async function enter(t){tok=t;if(!await rpc('mk_check',{p_t:t})){tok=null;ls.set('muksang-s',null);throw{status:401}}DB=(await latest()).d;admin=true}
+async function enter(t){tok=t;if(!await rpc('mk_check',{p_t:t})){tok=null;ls.set('muksang-s',null);throw{status:401}}use((await latest()).d);admin=true}
 let setup=null;
 const ask=t=>{$('th').textContent=setup?'관리자 비밀번호 정하기':'관리자 비밀번호';$('tn').hidden=!setup;$('t2w').hidden=!setup;$('t2').required=!!setup;$('tv').autocomplete=$('t2').autocomplete=setup?'new-password':'current-password';$('to').textContent=setup?'정하고 들어가기':'들어가기';say('ts',t);$('tv').value=$('t2').value='';if(!$('tk').open)$('tk').showModal();$('tv').focus()};
 $('lg').onclick=async()=>{
@@ -144,6 +151,7 @@ $('tc').onclick=()=>$('tk').close();
 const fill=(e,v)=>{if(document.activeElement!==e&&!e.dataset.t)e.value=v};
 const opt=x=>{const o=el('option');o.value=x;return o};
 function adm(){
+  $('bs').textContent=`지금 흐르는 변경 알림은 ${chg().length}건입니다.`+(raw.base?` 기준: ${raw.base.at}`:'');
   fill($('ma'),mto());fill($('mt'),DB.title);fill($('mv'),DB.ver);
   const f=$('nf').value;$('nf').replaceChildren(...names.map(x=>el('option',x)));if(names.includes(f))$('nf').value=f;
   const has=new Set(DB.rows.map(r=>r.air)),gap=Object.keys(DB.pages).filter(a=>!has.has(a)).sort();
@@ -250,7 +258,7 @@ const plus=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)};
 function dawnDraw(){
   const n=$('ds').value,B=$('db'),from=plus(today,-6),mk=w=>{const S=[['b','분당'],['d','대치']].filter(([c])=>w[c]&&(!n||w[c]===n));if(!S.length&&(n||!w.event))return;
     const s=el('section');s.append(el('h3',`${fmt(w.k)} ~ ${fmt(plus(w.k,4))}`));if(w.event)s.append(el('p',w.event));
-    for(const[c,l]of S){const f=DB.rows.filter(r=>r.name===w[c]&&r.film>=w.k&&r.film<=plus(w.k,6));s.append(el('h4',`${l} ${w[c]} 목사님`));for(const r of f)s.append(el('p',`${fmt(r.film)} ${r.time} 묵상 촬영과 같은 주입니다.`,'same'));
+    for(const[c,l]of S){const f=DB.rows.filter(r=>r.name===w[c]&&r.film>=w.k&&r.film<=plus(w.k,6));s.append(el('h4',`${l} ${call(w[c])}`));for(const r of f)s.append(el('p',`${fmt(r.film)} ${r.time} 묵상 촬영과 같은 주입니다.`,'same'));
       const T=el('table');for(let i=0;i<5;i++){const d=w.days?.[c+'-'+i]||{},g=k=>String(d[k]??'').trim();if(!g(0)&&!g(1)&&!g(2))continue;const R=el('tr'),q=el('td',g(0)||'본문 미정');for(const k of[1,2])if(g(k))q.append(el('br'),g(k));R.append(el('td',fmt(plus(w.k,i)),'n'),q);T.append(R)}
       T.rows.length?s.append(T):s.append(el('p','본문과 제목이 아직 없습니다.'))}
     return s};
@@ -258,14 +266,14 @@ function dawnDraw(){
 async function dawnShow(){
   $('dw').hidden=false;$('dt').hidden=true;document.body.classList.add('side');$('dx').focus();$('dyr').textContent=dy+'년';$('db').replaceChildren(el('p','불러오는 중입니다.'));const y=dy;
   try{const d=await dawnLoad(y);if(y!==dy)return;dawn=d;const L=[...new Set(d.flatMap(w=>[w.b,w.d]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ko')),keep=$('ds').dataset.on?$('ds').value:st.tab==='p'&&st.name||'';if(keep&&!L.includes(keep))L.push(keep);
-    $('ds').replaceChildren(...['',...L].map(x=>{const o=el('option',x?x+' 목사님':'전체 목사님');o.value=x;return o}));$('ds').value=keep;dawnDraw()}
+    $('ds').replaceChildren(...['',...L].map(x=>{const o=el('option',x?call(x):'전체');o.value=x;return o}));$('ds').value=keep;dawnDraw()}
   catch(e){console.error(e);if(y===dy)$('db').replaceChildren(el('p','새벽기도 일정을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.'))}}
 const dawnHide=()=>{$('dw').hidden=true;$('dt').hidden=false;delete $('ds').dataset.on;document.body.classList.remove('side');$('dt').focus()};
 $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').dataset.on=1;dawnDraw()};for(const[i,n]of[['dp',-1],['dn',1]])$(i).onclick=()=>{dy+=n;dawnShow()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.1.1',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.2.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -299,15 +307,42 @@ async function check(hand){
   const c=()=>$('uc').textContent=`${left}초 뒤 자동으로 업데이트합니다.`;c();tick=setInterval(()=>{if(!resting())return;left--;c();if(left<=0)apply()},1000)}
 const sig=who=>({n:who,r:Object.fromEntries(DB.rows.filter(r=>r.name===who).map(r=>[r.air,`${fmt(r.film)} ${r.time}, ${r.text}`]))});
 function mine(){ // 고른 목사님의 일정이 지난번에 본 것과 다르면 알려 줍니다
-  let o=null;try{o=JSON.parse(ls.get('muksang-m'))}catch{}if(!o?.n||pend)return;const n=sig(o.n);ls.set('muksang-m',JSON.stringify(n));
+  let o=null;try{o=JSON.parse(ls.get('muksang-m2'))}catch{}if(!o?.n||pend)return;const n=sig(o.n);ls.set('muksang-m2',JSON.stringify(n));
   const d=[];for(const a in n.r)if(!o.r[a])d.push(`추가: ${n.r[a]} (${fmt(a)} 송출)`);else if(o.r[a]!==n.r[a])d.push(`변경: ${n.r[a]} (${fmt(a)} 송출)`);for(const a in o.r)if(!n.r[a])d.push(`빠짐: ${o.r[a]} (${fmt(a)} 송출)`);
-  if(d.length)bar(`${o.n} 목사님 일정이 바뀌었습니다`,d.slice(0,5).concat(d.length>5?[`그 밖에 ${d.length-5}건`]:[]),[['확인',shut]])}
-async function fresh(){if(!resting())return;try{const x=await latest(8000);if(x.rev===rev||!resting())return;const first=rev===null;rev=x.rev;DB=x.d;if(first)$('msg').textContent='';show();mine()}catch(e){console.error(e)}}
+  if(d.length)bar(`${call(o.n)} 일정이 바뀌었습니다`,d.slice(0,5).concat(d.length>5?[`그 밖에 ${d.length-5}건`]:[]),[['확인',shut]])}
+async function fresh(){if(!resting())return;try{const x=await latest(8000);if(x.rev===rev||!resting())return;const first=rev===null;rev=x.rev;use(x.d);if(first)$('msg').textContent='';show()}catch(e){console.error(e)}}
+async function sync(first){ // 시트를 읽어 달라진 것이 있으면 화면과 흐르는 알림을 바꿉니다
+  if(!first&&!resting())return;
+  try{const s=await MKS.read();if(!first&&!resting())return;const k=x=>JSON.stringify([x?.ver,x?.rows,x?.open]),ne=k(s)!==k(SH);SH=s;use(raw);if(ne&&!admin&&!document.querySelector('dialog[open]'))show();run();mine();
+    const d=new Date();$('sy').textContent=`미디어팀 시트와 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}에 맞춤.`}
+  catch(e){console.error(e);$('sy').textContent='지금은 미디어팀 시트를 읽지 못해 마지막으로 받은 일정을 보여 드립니다.';run()}}
+
+/* 맨 위에 흐르는 변경 알림 */
+let ran='';const pt=(k,v)=>k!=='촬영'?v:v?`${fmt(v[0])} ${v[1]}`:'미정';
+const was=x=>x.c.length?x.c.map(([k,a])=>`${k} ${pt(k,a)}에서 변경`).join(', '):x.r.note;
+function run(){
+  const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));$('nw').hidden=!L.length||top!==self;
+  const T=L.map(x=>`${call(x.r.name)}, ${x.r.film?`${fmt(x.r.film)} ${x.r.time.slice(0,5)} 촬영`:'촬영일 미정'}, ${x.r.text} (${was(x)})`);if(T.join()===ran)return;ran=T.join();
+  const one=()=>{const s=el('span');s.append(el('i',`바뀐 촬영 일정이 ${L.length}건 있습니다. 확인해 주세요.`),...T.map(t=>el('i',t)),el('i','일정 변경은 미디어팀에 문의해 주세요.'));return s},b=one();b.setAttribute('aria-hidden','true');
+  $('nr').replaceChildren(one(),b);requestAnimationFrame(()=>$('nr').style.setProperty('--t',Math.max(12,$('nr').firstChild.offsetWidth/65)+'s'))}
+$('nb').onclick=()=>{const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));
+  $('cg1').replaceChildren(...L.map(x=>{const l=el('li',null,x.r.name===st.name?'me':'');l.append(el('b',call(x.r.name)),el('span',x.r.film?`${fmt(x.r.film)} ${x.r.time}`:'촬영일 미정'),el('span',`${x.r.text}, ${fmt(x.r.air)} 송출`),el('small',was(x)));return l}));$('cg').showModal()};
+$('cg2').onclick=()=>$('cg').close();$('cg3').onclick=()=>{$('cg').close();askM()};
+
+/* 일정 변경 문의: 본인 메일로 미디어팀에 */
+const qrow=()=>DB.rows.find(r=>r.id===$('qr').value);
+function qfill(){const L=DB.rows.filter(r=>r.name===$('qn').value&&r.film>=today).sort((a,b)=>a.film.localeCompare(b.film));$('qr').replaceChildren(...L.map(r=>{const o=el('option',`${fmt(r.film)} ${r.time}, ${r.text}`);o.value=r.id;return o}));qlink()}
+function qlink(){const r=qrow(),n=$('qn').value,q=encodeURIComponent,s=`매일의 묵상 촬영 일정 변경 문의 - ${who(n)}`,b=`안녕하세요. ${who(n)}입니다.\n촬영 일정 변경이 가능한지 문의드립니다.\n\n${r?`지금 일정: ${fmt(r.film)} ${r.time}\n본문: ${r.text}\n송출일: ${fmt(r.air)}\n\n`:''}${$('qt').value.trim()?`요청 내용: ${$('qt').value.trim()}\n\n`:''}감사합니다.`;
+  $('qg').href=`https://mail.google.com/mail/?view=cm&fs=1&to=${q(mto())}&su=${q(s)}&body=${q(b)}`;$('qa').href=`mailto:${mto()}?subject=${q(s)}&body=${q(b.replace(/\n/g,'\r\n'))}`}
+function askM(){$('qn').replaceChildren(...names.map(n=>el('option',n)));if(st.name)$('qn').value=st.name;$('qt').value='';$('qto').textContent=`받는 곳: 미디어팀 ${mto()}`;qfill();$('qd').showModal()}
+$('qb').onclick=askM;$('qn').onchange=qfill;$('qr').onchange=$('qt').oninput=qlink;$('qc').onclick=()=>$('qd').close();
 function watch(){
   $('vn').textContent=VER;$('vb').onclick=()=>check(true);$('cm').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('contact@mokyangdesk.com')}catch{ok=false}bar(ok?'메일 주소를 복사했습니다.':'contact@mokyangdesk.com',[],[['확인',shut]],5000)};inst();
   const seen=ls.get('muksang-n');ls.set('muksang-n',VER);if(seen&&newer(VER,seen))news().then(n=>{if(n?.version===VER&&$('up').hidden)bar(`${VER}으로 업데이트했습니다`,n.notes,[['확인',shut]],15000)});
-  mine();check();let last=Date.now();const go=()=>{if(document.hidden||Date.now()-last<30000)return;last=Date.now();check();fresh()};
-  setInterval(go,10*60000);document.addEventListener('visibilitychange',go);addEventListener('online',go)}
+  run();sync(true);check();let last=Date.now();const go=()=>{if(document.hidden||Date.now()-last<30000)return;last=Date.now();check();fresh().then(()=>sync())};
+  setInterval(go,5*60000);document.addEventListener('visibilitychange',go);addEventListener('online',go)}
+
+$('bb').onclick=()=>busy($('bb'),'bs',async()=>{if(!SH)return say('bs','시트를 읽은 뒤에 할 수 있습니다.');if(!confirm('지금 시트 일정을 새 기준으로 삼을까요? 흐르던 변경 알림 중 시트 비고에 적힌 것만 남습니다.'))return;const rows=[...MKS.mix(SH,base()),...SH.open].map(({id,name,film,time,text,air})=>({id,name,film,time,text,air}));await commit(d=>{d.base={at:fmt(today),rows}});show();run();say('bs','지금 일정을 새 기준으로 잡았습니다.')});
 
 /* 시작 */
 const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,footer,#in'))e.hidden=true;$('sm').textContent=t;$('sl').hidden=false};
@@ -321,7 +356,8 @@ $('sl').onsubmit=e=>{e.preventDefault();const k=$('si2').value.match(/#([0-9a-f]
   catch(e){console.error(e);if(e?.name==='OperationError'){ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
   const V=new URLSearchParams(location.search).get('v'); // 렉시오 안에서 묵상지 한 장만 볼 때
   if(V){const say=t=>document.body.replaceChildren(el('p',t));if(!DB.pages[V])return say('이 날의 묵상지가 아직 없습니다.');return picUrl(V).then(u=>{const i=el('img');i.src=u;i.alt='오늘의 양식 묵상지';i.style.cssText='display:block;width:100%';document.body.replaceChildren(i)}).catch(()=>say('묵상지를 불러오지 못했습니다.'))}
-  ls.set('muksang-v2',null);
+  try{await MKS.setup(dec);SH=MKS.cached()}catch(e){console.error(e)}use(DB);
+  try{st.name=JSON.parse(ls.get('muksang-v2'))?.name||null}catch{}ls.set('muksang-m',null);
   show();$('dt').hidden=false;ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});watch()})();
 addEventListener('hashchange',()=>location.reload());
 }
