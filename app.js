@@ -51,7 +51,7 @@ const mrow=()=>DB.rows.find(x=>x.id===$('mr').value);
 const mailSub=()=>{const r=mrow();return`매일의 묵상 오늘의 양식편 - ${who(r.name)} (${fmt(r.air).replace(/\(.*/,'')} 송출)`};
 const mailBody=()=>{const r=mrow();return`안녕하세요. ${who(r.name)}입니다.\n매일의 묵상 원고를 첨부하여 보내드립니다.\n\n본문: ${r.text}\n촬영일: ${fmt(r.film)} ${r.time}\n송출일: ${fmt(r.air)}\n\n감사합니다.`};
 function links(){const q=encodeURIComponent,s=$('ms1').value.trim(),b=mailBody();$('mg').href=`https://mail.google.com/mail/?view=cm&fs=1&to=${q(mto())}&su=${q(s)}&body=${q(b)}`;$('ma2').href=`mailto:${mto()}?subject=${q(s)}&body=${q(b.replace(/\n/g,'\r\n'))}`}
-function mail(){const rs=DB.rows.filter(r=>r.name===st.name).sort((a,b)=>a.film.localeCompare(b.film)),n=rs.find(r=>r.film>=today);
+function mail(){const rs=DB.rows.filter(r=>r.name===st.name&&r.film>=today).sort((a,b)=>a.film.localeCompare(b.film)),n=rs.find(r=>r.film>=today);
   $('mr').replaceChildren(...rs.map(r=>{const o=el('option',`${fmt(r.film)} 촬영, ${r.text}`);o.value=r.id;return o}));if(n)$('mr').value=n.id;
   $('mto').textContent=`받는 곳: ${mto()}`;$('ms1').value=mailSub();$('mfi').value='';mf=null;$('mm').textContent='';const p=phone&&canFile();$('mp').hidden=!p;$('mpc').hidden=p;links();$('md').showModal()}
 $('mr').onchange=()=>{$('ms1').value=mailSub();links()};$('ms1').oninput=links;$('mo').onclick=mail;$('mc').onclick=()=>$('md').close();$('mfo').onsubmit=e=>e.preventDefault();
@@ -92,13 +92,13 @@ function show(){
   $('pick').replaceChildren(...opts.map(o=>{const b=el('button',p?o:fmt(o));b.type='button';b.setAttribute('aria-pressed',o===(p?st.name:st.week));b.onclick=()=>{st[p?'name':'week']=o;save();show()};return b}));
   $('none').hidden=opts.length>0;
   if(p&&!st.name){$('ttl').textContent='이름을 골라 주세요';$('sum').textContent='이름을 누르거나 검색하면 일정과 묵상지가 나옵니다.';$('all').hidden=$('tbl').hidden=true;$('cards').replaceChildren();return}
-  const rows=DB.rows.filter(r=>p?r.name===st.name:r.film===st.week).sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));
+  const rows=DB.rows.filter(r=>p?r.name===st.name&&r.film>=today:r.film===st.week).sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));
   $('ttl').textContent=p?call(st.name):fmt(st.week)+' 촬영';
   const left=r=>r.film>today||r.film===today&&r.time.slice(-5)>MKS.hm(),nx=rows.find(left),un=p&&SH?SH.open.filter(r=>r.name===st.name).length:0,ch=new Set(chg().map(x=>x.r.air));
   $('sum').textContent=p?`남은 촬영 ${rows.filter(left).length}회`+(nx?`, 다음 촬영 ${fmt(nx.film)} ${nx.time}`:'')+(un?`. 촬영일 미정 ${un}회`:''):`${rows.length}명, ${rows[0].time.slice(0,5)}부터 ${rows.at(-1).time.slice(-5)}까지`;
-  $('all').hidden=!p;$('all').onclick=()=>put(rows,`묵상촬영_${st.name}`);
-  list=rows.filter(r=>DB.pages[r.air]);$('tbl').hidden=!p;if(p)$('tbl').replaceChildren(row(['촬영일','시간','본문','송출일'],'th'),...rows.map(r=>row([fmt(r.film),r.time,look(r),fmt(r.air)],'td',r.film<today?'old':'')));
-  $('cards').replaceChildren(...(p?soon(rows):rows).map(r=>{
+  if(p&&!rows.length)$('mo').hidden=true;$('all').hidden=!p||!rows.length;$('all').onclick=()=>put(rows,`묵상촬영_${st.name}`);
+  list=rows.filter(r=>DB.pages[r.air]);$('tbl').hidden=!p||!rows.length;if(p)$('tbl').replaceChildren(row(['촬영일','시간','본문','송출일'],'th'),...rows.map(r=>row([fmt(r.film),r.time,look(r),fmt(r.air)])));
+  $('cards').replaceChildren(...rows.map(r=>{
     const a=el('article');const h=el('h3',p?fmt(r.film):call(r.name));if(ch.has(r.air))h.append(el('em','변경'));a.append(h);
     const d=el('dl');for(const[k,v]of[['시간',r.time],['본문',r.text],['송출',fmt(r.air)],...(r.note?[['비고',r.note]]:[])])d.append(el('dt',k),el('dd',v));a.append(d);
     const c=el('div',null,'cal'),g=el('a');g.append(ico('cal-google'),'구글 캘린더');g.href=gcal(r);g.target='_blank';g.rel='noopener';g.setAttribute('aria-label',`${fmt(r.film)} 촬영을 구글 캘린더에 추가`);
@@ -280,7 +280,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.4.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.4.1',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
