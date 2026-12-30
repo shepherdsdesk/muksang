@@ -280,7 +280,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.4.1',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.4.2',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -327,12 +327,15 @@ async function sync(first){ // 시트를 읽어 달라진 것이 있으면 화�
 /* 오늘 날짜와 날씨 (교회가 있는 분당 야탑, Open-Meteo 무료 자료) */
 const WX=c=>c===0?['맑음','sun']:c<3?['구름 조금','part']:c===3?['흐림','cloud']:c<50?['안개','fog']:c<70||c>=80&&c<83?['비','rain']:c<78||c===85||c===86?['눈','snow']:c>=95?['천둥번개','rain']:['흐림','cloud'];
 const CL='<path d="M7 17.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 8.6a4.5 4.5 0 0 1 .2 8.9z"/>',WI={sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',part:'<path d="M9 5.2V3.4M4.6 7 3.4 5.8M13.4 7l1.2-1.2M5.6 11a3.6 3.6 0 0 1 6.6-2.4"/><path d="M9 19a3.3 3.3 0 0 1-.3-6.6 4.6 4.6 0 0 1 8.7-.7A3.7 3.7 0 0 1 17.6 19z"/>',cloud:CL,fog:'<path d="M4 9h16M6 13h12M4 17h16"/>',rain:'<g transform="translate(0 -3)">'+CL+'</g><path d="M8.5 17.5 7.5 20M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/>',snow:'<g transform="translate(0 -3)">'+CL+'</g><path d="M8 18.5h.01M12 18.5h.01M16 18.5h.01M10 21h.01M14 21h.01" stroke-width="2.4"/>'};
+const wget=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),7000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw Error('날씨 '+r.status);return await r.json()}finally{clearTimeout(t)}};
+const meteo=async()=>{const j=await wget('https://api.open-meteo.com/v1/forecast?latitude=37.41&longitude=127.13&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FSeoul&forecast_days=1');return{c:j.current.weather_code,t:Math.round(j.current.temperature_2m),lo:Math.round(j.daily.temperature_2m_min[0]),hi:Math.round(j.daily.temperature_2m_max[0])}};
+// 하루 한도가 차서 막히면 노르웨이 기상청 자료를 씁니다 (최저, 최고는 없음)
+const norway=async()=>{const n=(await wget('https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=37.41&lon=127.13')).properties.timeseries.filter(x=>Date.parse(x.time)>Date.now()-36e5)[0].data,k=n.next_1_hours?.summary.symbol_code||'cloudy';return{c:/thunder/.test(k)?95:/snow|sleet/.test(k)?71:/rain/.test(k)?61:/fog/.test(k)?45:/^clearsky/.test(k)?0:/^(fair|partly)/.test(k)?2:3,t:Math.round(n.instant.details.air_temperature)}};
 async function sky(){
   $('dy').textContent=fmt(today);let w=null;try{w=JSON.parse(ls.get('muksang-w'))}catch{}
-  if(!w||w.d!==today||Date.now()-w.at>30*60000){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000),r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=37.41&longitude=127.13&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FSeoul&forecast_days=1',{signal:c.signal});clearTimeout(t);if(!r.ok)throw Error(r.status);const j=await r.json();
-    w={d:today,at:Date.now(),c:j.current.weather_code,t:Math.round(j.current.temperature_2m),lo:Math.round(j.daily.temperature_2m_min[0]),hi:Math.round(j.daily.temperature_2m_max[0])};ls.set('muksang-w',JSON.stringify(w))}catch(e){console.warn(e);if(w?.d!==today||Date.now()-w.at>3*36e5)w=null}}
+  if(!w||w.d!==today||Date.now()-w.at>30*60000){try{w={d:today,at:Date.now(),...await meteo().catch(e=>{console.warn(e);return norway()})};ls.set('muksang-w',JSON.stringify(w))}catch(e){console.warn(e);if(w?.d!==today||Date.now()-w.at>3*36e5)w=null}}
   $('wx').hidden=!w;if(!w)return;const[n,i]=WX(w.c),z=x=>`${x||0}°`;
-  $('wi').innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WI[i]}</svg>`;$('wt').textContent=`분당 ${n} ${z(w.t)}`;$('wr').textContent=`최저 ${z(w.lo)} 최고 ${z(w.hi)}`}
+  $('wi').innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WI[i]}</svg>`;$('wt').textContent=`분당 ${n} ${z(w.t)}`;$('wr').textContent=w.lo==null?'':`최저 ${z(w.lo)} 최고 ${z(w.hi)}`}
 
 /* 맨 위에 흐르는 변경 알림 */
 let ran='';const pt=(k,v)=>k!=='촬영'?v:v?`${fmt(v[0])} ${v[1]}`:'미정';

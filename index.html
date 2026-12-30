@@ -24,7 +24,7 @@ button{cursor:pointer;padding:0 8px}
 button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:var(--on);font-weight:600}
 :focus-visible{outline:3px solid var(--key);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body><div id="nw" hidden><b>변경 알림</b><button id="nb" type="button" aria-label="바뀐 촬영 일정 모두 보기"><span id="nr"></span></button></div><main>
+#wr:empty{display:none}</style></head><body><div id="nw" hidden><b>변경 알림</b><button id="nb" type="button" aria-label="바뀐 촬영 일정 모두 보기"><span id="nr"></span></button></div><main>
 <div class="top" id="top"><h1 id="h1">매일의 묵상 촬영표</h1><div id="day"><b id="dy"></b><span id="wx" hidden><i id="wi"></i><span id="wt"></span><small id="wr"></small></span></div><button id="in" type="button" hidden>앱 설치</button></div>
 <form id="sl" hidden><p id="sm" role="status"></p><label for="si2">받으신 링크 붙여넣기</label><input id="si2" type="text" autocomplete="off" placeholder="https://"><button class="act" type="submit">열기</button></form>
 <style>
@@ -129,7 +129,7 @@ footer{margin-top:32px;color:var(--sub);font-size:14px}
 </style>
 <table id="tbl"></table>
 <section id="cards" aria-live="polite"></section>
-<footer><p>촬영 일정 <span id="ver">12/24 ver</span> 기준. <span id="sy"></span> 묵상지: 오늘의 양식. <button id="lg" type="button">관리자</button></p><p>매일의 묵상 촬영표 <span id="vn"></span> · 만든 사람 이세진 목사 · 의견과 고칠 점은 <a href="mailto:contact@mokyangdesk.com?subject=%EB%A7%A4%EC%9D%BC%EC%9D%98%20%EB%AC%B5%EC%83%81%20%EC%B4%AC%EC%98%81%ED%91%9C%20%ED%94%BC%EB%93%9C%EB%B0%B1">contact@mokyangdesk.com</a> <button id="cm" type="button">주소 복사</button> <button id="vb" type="button">새 버전 확인</button> 날씨 자료: Open-Meteo</p></footer>
+<footer><p>촬영 일정 <span id="ver">12/24 ver</span> 기준. <span id="sy"></span> 묵상지: 오늘의 양식. <button id="lg" type="button">관리자</button></p><p>매일의 묵상 촬영표 <span id="vn"></span> · 만든 사람 이세진 목사 · 의견과 고칠 점은 <a href="mailto:contact@mokyangdesk.com?subject=%EB%A7%A4%EC%9D%BC%EC%9D%98%20%EB%AC%B5%EC%83%81%20%EC%B4%AC%EC%98%81%ED%91%9C%20%ED%94%BC%EB%93%9C%EB%B0%B1">contact@mokyangdesk.com</a> <button id="cm" type="button">주소 복사</button> <button id="vb" type="button">새 버전 확인</button> 날씨 자료: Open-Meteo, MET Norway</p></footer>
 </main>
 <style>
 dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink)}
@@ -164,4 +164,4 @@ button:disabled{opacity:.4;cursor:default}
 </style>
 <button id="dt" type="button" hidden>새벽기도</button>
 <aside id="dw" aria-label="새벽기도 일정" hidden><header><h2>새벽기도 일정</h2><button id="dx" type="button">닫기</button></header><div class="dc"><button id="dp" type="button" aria-label="이전 해">&lt;</button><span id="dyr"></span><button id="dn" type="button" aria-label="다음 해">&gt;</button><select id="ds" aria-label="목사님 선택"></select></div><div id="db"></div><footer>보기만 됩니다. 고치려면 <a href="/shepherds-desk/dawn-scheduler/" target="_blank" rel="noopener">새벽기도 앱 열기</a></footer></aside>
-<script src="sheet.js?v=2"></script><script src="app.js?v=20"></script></body></html>
+<script src="sheet.js?v=2"></script><script src="app.js?v=21"></script></body></html>
