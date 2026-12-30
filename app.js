@@ -22,7 +22,7 @@ const see=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){s
 
 let working=false,DB,names,weeks,admin=false,tok=null,readRows=[],list=[],at=0,st={tab:'p',name:null,week:null};
 const calc=()=>{names=[...new Set(DB.rows.map(r=>r.name))].sort((a,b)=>a.localeCompare(b,'ko'));weeks=[...new Set(DB.rows.map(r=>r.film))].sort()};
-const save=()=>ls.set('muksang-v2',JSON.stringify({name:st.name,tab:st.tab==='a'?'p':st.tab}));
+const save=()=>{if(st.name&&DB)ls.set('muksang-m',JSON.stringify(sig(st.name)))}; // 화면은 늘 빈 이름으로 시작하고, 일정이 바뀌었는지 견줄 내용만 남깁니다
 const hits=()=>{const q=$('q').value.replace(/\s|목사님?/g,'');return names.filter(x=>x.includes(q)||cho(x).includes(q))};
 
 /* 캘린더 */
@@ -265,7 +265,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.1.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.1.1',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -297,11 +297,11 @@ async function check(hand){
   if(!hand&&was[0]===n.version&&Date.now()-was[1]<10*60000)return; // 방금 받았는데 아직 반영 전이면 되풀이하지 않습니다
   pend=n.version;let left=20;bar(`새 버전 ${n.version}이 나왔습니다`,n.notes,[['지금 업데이트',apply],['나중에',()=>{ls.set('muksang-u',JSON.stringify([n.version,Date.now()+50*60000]));pend=null;shut()}]]);
   const c=()=>$('uc').textContent=`${left}초 뒤 자동으로 업데이트합니다.`;c();tick=setInterval(()=>{if(!resting())return;left--;c();if(left<=0)apply()},1000)}
-const sig=()=>({n:st.name,r:Object.fromEntries(DB.rows.filter(r=>r.name===st.name).map(r=>[r.air,`${fmt(r.film)} ${r.time}, ${r.text}`]))});
+const sig=who=>({n:who,r:Object.fromEntries(DB.rows.filter(r=>r.name===who).map(r=>[r.air,`${fmt(r.film)} ${r.time}, ${r.text}`]))});
 function mine(){ // 고른 목사님의 일정이 지난번에 본 것과 다르면 알려 줍니다
-  if(!st.name)return;let o=null;try{o=JSON.parse(ls.get('muksang-m'))}catch{}const n=sig();ls.set('muksang-m',JSON.stringify(n));if(!o||o.n!==n.n||pend)return;
+  let o=null;try{o=JSON.parse(ls.get('muksang-m'))}catch{}if(!o?.n||pend)return;const n=sig(o.n);ls.set('muksang-m',JSON.stringify(n));
   const d=[];for(const a in n.r)if(!o.r[a])d.push(`추가: ${n.r[a]} (${fmt(a)} 송출)`);else if(o.r[a]!==n.r[a])d.push(`변경: ${n.r[a]} (${fmt(a)} 송출)`);for(const a in o.r)if(!n.r[a])d.push(`빠짐: ${o.r[a]} (${fmt(a)} 송출)`);
-  if(d.length)bar(`${st.name} 목사님 일정이 바뀌었습니다`,d.slice(0,5).concat(d.length>5?[`그 밖에 ${d.length-5}건`]:[]),[['확인',shut]])}
+  if(d.length)bar(`${o.n} 목사님 일정이 바뀌었습니다`,d.slice(0,5).concat(d.length>5?[`그 밖에 ${d.length-5}건`]:[]),[['확인',shut]])}
 async function fresh(){if(!resting())return;try{const x=await latest(8000);if(x.rev===rev||!resting())return;const first=rev===null;rev=x.rev;DB=x.d;if(first)$('msg').textContent='';show();mine()}catch(e){console.error(e)}}
 function watch(){
   $('vn').textContent=VER;$('vb').onclick=()=>check(true);$('cm').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('contact@mokyangdesk.com')}catch{ok=false}bar(ok?'메일 주소를 복사했습니다.':'contact@mokyangdesk.com',[],[['확인',shut]],5000)};inst();
@@ -321,7 +321,7 @@ $('sl').onsubmit=e=>{e.preventDefault();const k=$('si2').value.match(/#([0-9a-f]
   catch(e){console.error(e);if(e?.name==='OperationError'){ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
   const V=new URLSearchParams(location.search).get('v'); // 렉시오 안에서 묵상지 한 장만 볼 때
   if(V){const say=t=>document.body.replaceChildren(el('p',t));if(!DB.pages[V])return say('이 날의 묵상지가 아직 없습니다.');return picUrl(V).then(u=>{const i=el('img');i.src=u;i.alt='오늘의 양식 묵상지';i.style.cssText='display:block;width:100%';document.body.replaceChildren(i)}).catch(()=>say('묵상지를 불러오지 못했습니다.'))}
-  try{const s=JSON.parse(ls.get('muksang-v2')||'{}');if(s.name)st.name=s.name;if(s.tab==='w'||s.tab==='t')st.tab=s.tab}catch{}
+  ls.set('muksang-v2',null);
   show();$('dt').hidden=false;ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});watch()})();
 addEventListener('hashchange',()=>location.reload());
 }
