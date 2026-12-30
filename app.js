@@ -6,7 +6,7 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const DOW='일월화수목금토',fmt=s=>{const d=dt(s);return `${d.getMonth()+1}월 ${d.getDate()}일(${DOW[d.getDay()]})`};
 const cho=s=>[...s].map(c=>{const n=c.charCodeAt(0)-0xAC00;return n>=0&&n<11172?'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[n/588|0]:c}).join('');
 const ls={get:k=>{try{return localStorage.getItem(k)}catch{}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
-const now=new Date(),today=iso(now);
+const now=new Date();let today=MKS.today();
 
 /* 암호: 링크의 # 뒤 32자가 열쇠. 서버로는 전송되지 않습니다. */
 let KEY;
@@ -88,7 +88,7 @@ function show(){
   if(p&&!st.name){$('ttl').textContent='이름을 골라 주세요';$('sum').textContent='이름을 누르거나 검색하면 일정과 묵상지가 나옵니다.';$('all').hidden=$('tbl').hidden=true;$('cards').replaceChildren();return}
   const rows=DB.rows.filter(r=>p?r.name===st.name:r.film===st.week).sort((a,b)=>(a.film+a.time).localeCompare(b.film+b.time));
   $('ttl').textContent=p?call(st.name):fmt(st.week)+' 촬영';
-  const left=r=>r.film>today||r.film===today&&r.time.slice(-5)>=new Date().toTimeString().slice(0,5),nx=rows.find(left),un=p&&SH?SH.open.filter(r=>r.name===st.name).length:0,ch=new Set(chg().map(x=>x.r.air));
+  const left=r=>r.film>today||r.film===today&&r.time.slice(-5)>MKS.hm(),nx=rows.find(left),un=p&&SH?SH.open.filter(r=>r.name===st.name).length:0,ch=new Set(chg().map(x=>x.r.air));
   $('sum').textContent=p?`남은 촬영 ${rows.filter(left).length}회`+(nx?`, 다음 촬영 ${fmt(nx.film)} ${nx.time}`:'')+(un?`. 촬영일 미정 ${un}회`:''):`${rows.length}명, ${rows[0].time.slice(0,5)}부터 ${rows.at(-1).time.slice(-5)}까지`;
   $('all').hidden=!p;$('all').onclick=()=>put(rows,`묵상촬영_${st.name}`);
   list=rows.filter(r=>DB.pages[r.air]);$('tbl').hidden=!p;if(p)$('tbl').replaceChildren(row(['촬영일','시간','본문','송출일'],'th'),...rows.map(r=>row([fmt(r.film),r.time,look(r),fmt(r.air)],'td',r.film<today?'old':'')));
@@ -273,7 +273,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.2.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.3.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -314,8 +314,18 @@ async function fresh(){if(!resting())return;try{const x=await latest(8000);if(x.
 async function sync(first){ // 시트를 읽어 달라진 것이 있으면 화면과 흐르는 알림을 바꿉니다
   if(!first&&!resting())return;
   try{const s=await MKS.read();if(!first&&!resting())return;const k=x=>JSON.stringify([x?.ver,x?.rows,x?.open]),ne=k(s)!==k(SH);SH=s;use(raw);if(ne&&!admin&&!document.querySelector('dialog[open]'))show();run();mine();
-    const d=new Date();$('sy').textContent=`미디어팀 시트와 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}에 맞춤.`}
+    $('sy').textContent=`미디어팀 시트와 ${MKS.hm()}에 맞춤.`}
   catch(e){console.error(e);$('sy').textContent='지금은 미디어팀 시트를 읽지 못해 마지막으로 받은 일정을 보여 드립니다.';run()}}
+
+/* 오늘 날짜와 날씨 (교회가 있는 분당 야탑, Open-Meteo 무료 자료) */
+const WX=c=>c===0?['맑음','sun']:c<3?['구름 조금','part']:c===3?['흐림','cloud']:c<50?['안개','fog']:c<70||c>=80&&c<83?['비','rain']:c<78||c===85||c===86?['눈','snow']:c>=95?['천둥번개','rain']:['흐림','cloud'];
+const CL='<path d="M7 17.5a4 4 0 0 1-.4-8A5.5 5.5 0 0 1 17 8.6a4.5 4.5 0 0 1 .2 8.9z"/>',WI={sun:'<circle cx="12" cy="12" r="4.2"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',part:'<path d="M9 5.2V3.4M4.6 7 3.4 5.8M13.4 7l1.2-1.2M5.6 11a3.6 3.6 0 0 1 6.6-2.4"/><path d="M9 19a3.3 3.3 0 0 1-.3-6.6 4.6 4.6 0 0 1 8.7-.7A3.7 3.7 0 0 1 17.6 19z"/>',cloud:CL,fog:'<path d="M4 9h16M6 13h12M4 17h16"/>',rain:'<g transform="translate(0 -3)">'+CL+'</g><path d="M8.5 17.5 7.5 20M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/>',snow:'<g transform="translate(0 -3)">'+CL+'</g><path d="M8 18.5h.01M12 18.5h.01M16 18.5h.01M10 21h.01M14 21h.01" stroke-width="2.4"/>'};
+async function sky(){
+  $('dy').textContent=fmt(today);let w=null;try{w=JSON.parse(ls.get('muksang-w'))}catch{}
+  if(!w||w.d!==today||Date.now()-w.at>30*60000){try{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000),r=await fetch('https://api.open-meteo.com/v1/forecast?latitude=37.41&longitude=127.13&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%2FSeoul&forecast_days=1',{signal:c.signal});clearTimeout(t);if(!r.ok)throw Error(r.status);const j=await r.json();
+    w={d:today,at:Date.now(),c:j.current.weather_code,t:Math.round(j.current.temperature_2m),lo:Math.round(j.daily.temperature_2m_min[0]),hi:Math.round(j.daily.temperature_2m_max[0])};ls.set('muksang-w',JSON.stringify(w))}catch(e){console.warn(e);if(w?.d!==today||Date.now()-w.at>3*36e5)w=null}}
+  $('wx').hidden=!w;if(!w)return;const[n,i]=WX(w.c),z=x=>`${x||0}°`;
+  $('wi').innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WI[i]}</svg>`;$('wt').textContent=`분당 ${n} ${z(w.t)}`;$('wr').textContent=`최저 ${z(w.lo)} 최고 ${z(w.hi)}`}
 
 /* 맨 위에 흐르는 변경 알림 */
 let ran='';const pt=(k,v)=>k!=='촬영'?v:v?`${fmt(v[0])} ${v[1]}`:'미정';
@@ -323,7 +333,7 @@ const was=x=>x.c.length?x.c.map(([k,a])=>`${k} ${pt(k,a)}에서 변경`).join(',
 function run(){
   const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));$('nw').hidden=!L.length||top!==self;
   const T=L.map(x=>`${call(x.r.name)}, ${x.r.film?`${fmt(x.r.film)} ${x.r.time.slice(0,5)} 촬영`:'촬영일 미정'}, ${x.r.text} (${was(x)})`);if(T.join()===ran)return;ran=T.join();
-  const one=()=>{const s=el('span');s.append(el('i',`바뀐 촬영 일정이 ${L.length}건 있습니다. 확인해 주세요.`),...T.map(t=>el('i',t)),el('i','일정 변경은 미디어팀에 문의해 주세요.'));return s},b=one();b.setAttribute('aria-hidden','true');
+  const one=()=>{const s=el('span');s.append(el('i',`바뀐 촬영 일정이 ${L.length}건 있습니다. 확인해 주세요.`),...T.map(t=>el('i',t)),el('i','일정 변경은 미디어팀에 문의해 주세요.','ask'));return s},b=one();b.setAttribute('aria-hidden','true');
   $('nr').replaceChildren(one(),b);requestAnimationFrame(()=>$('nr').style.setProperty('--t',Math.max(12,$('nr').firstChild.offsetWidth/65)+'s'))}
 $('nb').onclick=()=>{const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));
   $('cg1').replaceChildren(...L.map(x=>{const l=el('li',null,x.r.name===st.name?'me':'');l.append(el('b',call(x.r.name)),el('span',x.r.film?`${fmt(x.r.film)} ${x.r.time}`:'촬영일 미정'),el('span',`${x.r.text}, ${fmt(x.r.air)} 송출`),el('small',was(x)));return l}));$('cg').showModal()};
@@ -339,7 +349,7 @@ $('qb').onclick=askM;$('qn').onchange=qfill;$('qr').onchange=$('qt').oninput=qli
 function watch(){
   $('vn').textContent=VER;$('vb').onclick=()=>check(true);$('cm').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText('contact@mokyangdesk.com')}catch{ok=false}bar(ok?'메일 주소를 복사했습니다.':'contact@mokyangdesk.com',[],[['확인',shut]],5000)};inst();
   const seen=ls.get('muksang-n');ls.set('muksang-n',VER);if(seen&&newer(VER,seen))news().then(n=>{if(n?.version===VER&&$('up').hidden)bar(`${VER}으로 업데이트했습니다`,n.notes,[['확인',shut]],15000)});
-  run();sync(true);check();let last=Date.now();const go=()=>{if(document.hidden||Date.now()-last<30000)return;last=Date.now();check();fresh().then(()=>sync())};
+  run();sky();sync(true);check();let last=Date.now();const go=()=>{if(document.hidden||Date.now()-last<30000)return;last=Date.now();today=MKS.today();sky();check();fresh().then(()=>sync())};
   setInterval(go,5*60000);document.addEventListener('visibilitychange',go);addEventListener('online',go)}
 
 $('bb').onclick=()=>busy($('bb'),'bs',async()=>{if(!SH)return say('bs','시트를 읽은 뒤에 할 수 있습니다.');if(!confirm('지금 시트 일정을 새 기준으로 삼을까요? 흐르던 변경 알림 중 시트 비고에 적힌 것만 남습니다.'))return;const rows=[...MKS.mix(SH,base()),...SH.open].map(({id,name,film,time,text,air})=>({id,name,film,time,text,air}));await commit(d=>{d.base={at:fmt(today),rows}});show();run();say('bs','지금 일정을 새 기준으로 잡았습니다.')});
