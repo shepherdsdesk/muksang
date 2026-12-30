@@ -6,6 +6,12 @@ const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.ge
 const DOW='일월화수목금토',fmt=s=>{const d=dt(s);return `${d.getMonth()+1}월 ${d.getDate()}일(${DOW[d.getDay()]})`};
 const cho=s=>[...s].map(c=>{const n=c.charCodeAt(0)-0xAC00;return n>=0&&n<11172?'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[n/588|0]:c}).join('');
 const ls={get:k=>{try{return localStorage.getItem(k)}catch{}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}};
+/* 화면 설정: 관리자가 고른 테마 색, 바탕, 알림 위치. 색마다 [이름, 밝은 화면, 어두운 화면, 어두운 화면의 글자] */
+const TH={navy:['남색','#0b4f6c','#8ccbe6','#0d2530'],green:['초록','#1d5b3f','#8fd3ae','#0c2a1b'],wine:['포도주','#7a2338','#f0a9b8','#3a0c18'],violet:['보라','#4b3a80','#c2b5f0','#1d1440'],brown:['갈색','#6b4520','#e5bd8f','#30190a'],slate:['먹색','#36434c','#bccad3','#172026']};
+function skin(l){const t=TH[l?.theme]||TH.navy,R=document.documentElement;R.style.setProperty('--key',`light-dark(${t[1]},${t[2]})`);R.style.setProperty('--on',`light-dark(#fff,${t[3]})`);
+  if(l?.mode==='light'||l?.mode==='dark')R.dataset.theme=l.mode;else delete R.dataset.theme;document.querySelector('meta[name=theme-color]').content=t[1];
+  const n=$('nw');if(l?.bar==='under'){if(n.previousElementSibling!==$('top'))$('top').after(n)}else if(n.parentElement!==document.body)document.body.prepend(n);n.classList.toggle('in',l?.bar==='under')}
+try{skin(JSON.parse(ls.get('muksang-l')))}catch{skin()}
 const now=new Date();let today=MKS.today();
 
 /* 암호: 링크의 # 뒤 32자가 열쇠. 서버로는 전송되지 않습니다. */
@@ -25,7 +31,7 @@ const calc=()=>{names=[...new Set(DB.rows.map(r=>r.name))].sort((a,b)=>a.localeC
 const save=()=>{ls.set('muksang-v2',JSON.stringify({name:st.name}));if(st.name&&DB)ls.set('muksang-m2',JSON.stringify(sig(st.name)))}; // 이 기기에만 남습니다. 링크에는 이름이 들어가지 않습니다
 // 일정은 미디어팀 시트가 원본입니다. 서버에는 묵상지와 설정만 두고 씁니다
 let raw=null,SH=null;const call=n=>MKS.call(n),who=n=>(n+' '+MKS.role(n)).trim(),base=()=>raw?.base?.rows||MKS.base;
-const use=d=>{raw=d;const b=base();DB=!b.length?d:{...d,rows:SH?MKS.mix(SH,b):b.filter(r=>r.film),ver:SH?.ver||d.ver}};
+const use=d=>{raw=d;skin(d.look);ls.set('muksang-l',JSON.stringify(d.look||null));const b=base();DB=!b.length?d:{...d,rows:SH?MKS.mix(SH,b):b.filter(r=>r.film),ver:SH?.ver||d.ver}};
 const chg=()=>SH?MKS.diff(SH,base()):[];
 const hits=()=>{const q=$('q').value.replace(/\s|목사님?|전도사님?/g,'');return names.filter(x=>x.includes(q)||cho(x).includes(q))};
 
@@ -134,7 +140,7 @@ async function enter(t){tok=t;if(!await rpc('mk_check',{p_t:t})){tok=null;ls.set
 let setup=null;
 const ask=t=>{$('th').textContent=setup?'관리자 비밀번호 정하기':'관리자 비밀번호';$('tn').hidden=!setup;$('t2w').hidden=!setup;$('t2').required=!!setup;$('tv').autocomplete=$('t2').autocomplete=setup?'new-password':'current-password';$('to').textContent=setup?'정하고 들어가기':'들어가기';say('ts',t);$('tv').value=$('t2').value='';if(!$('tk').open)$('tk').showModal();$('tv').focus()};
 $('lg').onclick=async()=>{
-  if(admin){admin=false;return show()}
+  if(admin){admin=false;delete $('lk').dataset.t;skin(raw.look);run();return show()}
   const t=ls.get('muksang-s');if(!t)return ask('');
   $('lg').disabled=true;$('lg').textContent='여는 중';
   try{await enter(t);st.tab='a';show();scrollTo(0,0)}
@@ -151,6 +157,7 @@ $('tc').onclick=()=>$('tk').close();
 const fill=(e,v)=>{if(document.activeElement!==e&&!e.dataset.t)e.value=v};
 const opt=x=>{const o=el('option');o.value=x;return o};
 function adm(){
+  if(!$('lk').dataset.t){for(const[g,v]of[['bar',raw.look?.bar||'top'],['theme',raw.look?.theme||'navy'],['mode',raw.look?.mode||'auto']])$('lk').querySelector(`[name=${g}][value=${v}]`).checked=true}
   $('bs').textContent=`지금 흐르는 변경 알림은 ${chg().length}건입니다.`+(raw.base?` 기준: ${raw.base.at}`:'');
   fill($('ma'),mto());fill($('mt'),DB.title);fill($('mv'),DB.ver);
   const f=$('nf').value;$('nf').replaceChildren(...names.map(x=>el('option',x)));if(names.includes(f))$('nf').value=f;
@@ -273,7 +280,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.3.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.4.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -331,7 +338,7 @@ async function sky(){
 let ran='';const pt=(k,v)=>k!=='촬영'?v:v?`${fmt(v[0])} ${v[1]}`:'미정';
 const was=x=>x.c.length?x.c.map(([k,a])=>`${k} ${pt(k,a)}에서 변경`).join(', '):x.r.note;
 function run(){
-  const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));$('nw').hidden=!L.length||top!==self;
+  const L=chg().sort((a,b)=>(b.r.name===st.name)-(a.r.name===st.name));$('nw').hidden=!L.length||top!==self||raw.look?.bar==='off';
   const T=L.map(x=>`${call(x.r.name)}, ${x.r.film?`${fmt(x.r.film)} ${x.r.time.slice(0,5)} 촬영`:'촬영일 미정'}, ${x.r.text} (${was(x)})`);if(T.join()===ran)return;ran=T.join();
   const one=()=>{const s=el('span');s.append(el('i',`바뀐 촬영 일정이 ${L.length}건 있습니다. 확인해 주세요.`),...T.map(t=>el('i',t)),el('i','일정 변경은 미디어팀에 문의해 주세요.','ask'));return s},b=one();b.setAttribute('aria-hidden','true');
   $('nr').replaceChildren(one(),b);requestAnimationFrame(()=>$('nr').style.setProperty('--t',Math.max(12,$('nr').firstChild.offsetWidth/65)+'s'))}
@@ -352,6 +359,10 @@ function watch(){
   run();sky();sync(true);check();let last=Date.now();const go=()=>{if(document.hidden||Date.now()-last<30000)return;last=Date.now();today=MKS.today();sky();check();fresh().then(()=>sync())};
   setInterval(go,5*60000);document.addEventListener('visibilitychange',go);addEventListener('online',go)}
 
+for(const[k,t]of Object.entries(TH)){const l=el('label'),i=el('input'),c=el('i');i.type='radio';i.name='theme';i.value=k;c.style.background=t[1];l.append(i,c,el('span',t[0]));$('lt').append(l)}
+const picked=()=>Object.fromEntries(['bar','theme','mode'].map(g=>[g,$('lk').querySelector(`[name=${g}]:checked`).value]));
+$('lk').onchange=()=>{$('lk').dataset.t=1;const l=picked();skin(l);$('nw').hidden=l.bar==='off'||!chg().length;say('ls','미리 보기입니다. 저장해야 모두에게 적용됩니다.')};
+$('lv').onclick=()=>busy($('lv'),'ls',async()=>{const l=picked();say('ls','저장 중입니다.');await commit(d=>{d.look=l});delete $('lk').dataset.t;show();run();say('ls','저장했습니다. 다른 분들 화면에도 적용됩니다.')});
 $('bb').onclick=()=>busy($('bb'),'bs',async()=>{if(!SH)return say('bs','시트를 읽은 뒤에 할 수 있습니다.');if(!confirm('지금 시트 일정을 새 기준으로 삼을까요? 흐르던 변경 알림 중 시트 비고에 적힌 것만 남습니다.'))return;const rows=[...MKS.mix(SH,base()),...SH.open].map(({id,name,film,time,text,air})=>({id,name,film,time,text,air}));await commit(d=>{d.base={at:fmt(today),rows}});show();run();say('bs','지금 일정을 새 기준으로 잡았습니다.')});
 
 /* 시작 */

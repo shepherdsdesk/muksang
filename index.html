@@ -25,7 +25,7 @@ button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:va
 :focus-visible{outline:3px solid var(--key);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id="nw" hidden><b>변경 알림</b><button id="nb" type="button" aria-label="바뀐 촬영 일정 모두 보기"><span id="nr"></span></button></div><main>
-<div class="top"><h1 id="h1">매일의 묵상 촬영표</h1><div id="day"><b id="dy"></b><span id="wx" hidden><i id="wi"></i><span id="wt"></span><small id="wr"></small></span></div><button id="in" type="button" hidden>앱 설치</button></div>
+<div class="top" id="top"><h1 id="h1">매일의 묵상 촬영표</h1><div id="day"><b id="dy"></b><span id="wx" hidden><i id="wi"></i><span id="wt"></span><small id="wr"></small></span></div><button id="in" type="button" hidden>앱 설치</button></div>
 <form id="sl" hidden><p id="sm" role="status"></p><label for="si2">받으신 링크 붙여넣기</label><input id="si2" type="text" autocomplete="off" placeholder="https://"><button class="act" type="submit">열기</button></form>
 <style>
 .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-bottom:8px}
@@ -38,7 +38,7 @@ button[aria-pressed=true]{background:var(--key);border-color:var(--key);color:va
 <input id="q" type="search" placeholder="이름 검색 (초성도 가능: ㅇㅅㅈ)" aria-label="목사님 이름 검색" autocomplete="off">
 <div id="pick"></div><p id="none" hidden>일치하는 이름이 없습니다.</p>
 <style>
-#adm{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:24px}
+#adm{display:grid;grid-template-columns:1fr;gap:16px;margin-top:24px}
 #adm section{border:1px solid var(--line);border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:8px}
 #adm section.wide{grid-column:1/-1}
 #adm h2{font-size:19px}#adm p{margin:0;color:var(--sub);font-size:15px}
@@ -48,6 +48,7 @@ select{font:inherit;min-height:44px;border:1px solid var(--line);border-radius:6
 textarea{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical}
 #adm input[type=file],#ed input[type=file]{padding:8px 12px}
 .act{margin-top:auto;border-color:var(--key);color:var(--key);font-weight:600}
+#adm fieldset{border:0;margin:0 0 8px;padding:0}#adm legend{padding:0;margin-bottom:6px;font-size:14px;color:var(--sub)}#adm .opt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#adm .opt label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;font-size:15px;color:var(--ink);cursor:pointer}#adm .opt label:has(:checked){border-color:var(--key);box-shadow:inset 0 0 0 1px var(--key)}#adm .opt input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--key)}#adm .opt i{width:18px;height:18px;border-radius:50%;flex:none}@media(max-width:520px){#adm .opt label{padding:0 8px;gap:6px;font-size:14px;line-height:1.25}}
 #adm .say{color:var(--key);min-height:1.5em}
 .lst{display:grid;gap:0;max-height:480px;overflow:auto;border-top:1px solid var(--line)}
 .lst>*{display:grid;grid-template-columns:28px 4.5em minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px;color:var(--ink)}
@@ -63,6 +64,11 @@ textarea{font:inherit;width:100%;padding:8px 12px;border:1px solid var(--line);b
 </style>
 <div id="adm" hidden>
 <section><h2>앱 이름</h2><label>화면 맨 위 제목<input id="mt" maxlength="40"></label><label hidden>일정 기준 표시<input id="mv" maxlength="40" placeholder="12/24 ver"></label><p class="say" id="s1" role="status"></p><button class="act" id="ms" type="button">이름 저장</button></section>
+<section class="wide" id="lk"><h2>화면 설정</h2><p>고르면 이 화면에서 바로 미리 보입니다. 저장하면 모든 분의 화면에 적용됩니다.</p>
+<fieldset><legend>테마 색</legend><div class="opt" id="lt"></div></fieldset>
+<fieldset><legend>바탕</legend><div class="opt"><label><input type="radio" name="mode" value="auto"><span>기기 설정 따라</span></label><label><input type="radio" name="mode" value="light"><span>항상 밝게</span></label><label><input type="radio" name="mode" value="dark"><span>항상 어둡게</span></label></div></fieldset>
+<fieldset><legend>변경 알림 위치</legend><div class="opt"><label><input type="radio" name="bar" value="top"><span>맨 위</span></label><label><input type="radio" name="bar" value="under"><span>제목 아래</span></label><label><input type="radio" name="bar" value="off"><span>숨기기</span></label></div></fieldset>
+<p class="say" id="ls" role="status"></p><button class="act" id="lv" type="button">화면 설정 저장</button></section>
 <section class="wide"><h2>미디어팀 시트 연동</h2><p>이름, 본문, 촬영 일정은 미디어팀 시트에서 자동으로 들어옵니다. 고칠 것이 있으면 시트를 고쳐야 합니다.</p><p class="say" id="bs" role="status"></p><button class="act" id="bb" type="button">지금 일정을 변경 알림의 새 기준으로</button></section>
 <section hidden><h2>목사님 이름 바꾸기</h2><label>지금 이름<select id="nf"></select></label><label>새 이름<input id="nt" maxlength="20"></label><p class="say" id="s2" role="status"></p><button class="act" id="ns" type="button">모든 일정에서 바꾸기</button></section>
 <section hidden><h2>촬영 일정표 추가</h2><p>일정표 캡처 이미지를 고르면 앱이 읽어 목록으로 보여 줍니다. 확인하신 뒤에만 저장됩니다.</p><label>일정표 이미지 (여러 장 가능)<input id="sf" type="file" accept="image/*" multiple></label><label>또는 일정표 칸을 복사해 붙여넣기<textarea id="si" rows="2"></textarea></label><p class="say" id="s3" role="status"></p><button class="act" id="sr" type="button">일정 읽기</button></section>
@@ -93,7 +99,7 @@ dt{color:var(--sub)}dd{margin:0}
 #nw>b{flex:none;display:grid;place-content:center;padding:0 14px;background:var(--ink);color:var(--bg);font-size:14px}
 #nb{flex:1;min-width:0;min-height:0;overflow:hidden;border:0;border-radius:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 #nr{display:inline-flex;white-space:nowrap;animation:nr var(--t,60s) linear infinite}#nr>span{display:inline-flex;min-width:100vw}#nr i{font-style:normal;padding-right:56px}
-#nr .ask{color:#ffd95e;font-weight:700}@media(prefers-color-scheme:dark){#nr .ask{color:#7a1f00}}
+#nr .ask{color:light-dark(#ffd95e,#7a1f00);font-weight:700}#nw.in{margin:0 0 20px;border-radius:6px}
 #nb:hover #nr,#nb:focus-visible #nr{animation-play-state:paused}@keyframes nr{to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){#nr{animation:none;padding-left:12px}}
 article h3 em{margin-left:8px;padding:2px 8px;border-radius:4px;background:var(--key);color:var(--on);font-size:12px;font-style:normal;font-weight:600;vertical-align:2px}
@@ -159,4 +165,4 @@ button:disabled{opacity:.4;cursor:default}
 </style>
 <button id="dt" type="button" hidden>새벽기도</button>
 <aside id="dw" aria-label="새벽기도 일정" hidden><header><h2>새벽기도 일정</h2><button id="dx" type="button">닫기</button></header><div class="dc"><button id="dp" type="button" aria-label="이전 해">&lt;</button><span id="dyr"></span><button id="dn" type="button" aria-label="다음 해">&gt;</button><select id="ds" aria-label="목사님 선택"></select></div><div id="db"></div><footer>보기만 됩니다. 고치려면 <a href="/shepherds-desk/dawn-scheduler/" target="_blank" rel="noopener">새벽기도 앱 열기</a></footer></aside>
-<script src="sheet.js?v=2"></script><script src="app.js?v=18"></script></body></html>
+<script src="sheet.js?v=2"></script><script src="app.js?v=19"></script></body></html>
