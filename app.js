@@ -64,8 +64,8 @@ $('mb').onclick=async()=>{if(!mf)return $('mm').textContent='원고 파일을 �
 
 /* 원고 쓰기: 같은 주소의 렉시오에 일정을 넘겨 엽니다. 넘기는 내용은 # 뒤에 있어 서버로 가지 않습니다. */
 // 이 기기의 렉시오에 실제로 쓴 글이 있는 원고만 '이어서'로 보여 줍니다
-const drafts=()=>{const o=new Set();try{if(ls.get('sw.mk'))for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('sw.s.'))continue;const s=JSON.parse(localStorage.getItem(k));if(s?.mk&&((s.title||'').trim()||s.blocks?.some(b=>(b.text||'').trim())))o.add(s.mk.air+'|'+s.mk.name)}}catch{}return o};
-const write=r=>{const o={name:r.name,role:MKS.role(r.name),film:r.film,time:r.time,text:r.text==='미정'?'':r.text,air:r.air,to:mto(),k:ls.get('muksang-k')||''},b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+const drafts=()=>{const o=new Set();try{if(ls.get('sw.mk'))for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('sw.s.'))continue;const s=JSON.parse(localStorage.getItem(k));if(s?.mk&&((s.title||'').trim()!==(s.mk.title||'')||s.blocks?.some(b=>(b.text||'').trim())))o.add(s.mk.air+'|'+s.mk.name)}}catch{}return o};
+const write=r=>{const o={name:r.name,title:DB.pages[r.air]?.title||MKS.page(r.air),role:MKS.role(r.name),film:r.film,time:r.time,text:r.text==='미정'?'':r.text,air:r.air,to:mto(),k:ls.get('muksang-k')||''},b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
   const on=drafts().has(r.air+'|'+r.name);
   const a=el('a',on?'이어서 작성하기':'매일의 묵상 작성하기','wr');a.href='/lexio/app/#mk='+b;a.target='_blank';a.setAttribute('aria-label',`${fmt(r.air)} 송출 ${a.textContent}`);return a};
 addEventListener('pageshow',e=>{if(e.persisted&&DB)show()});document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DB&&st.tab==='p'&&st.name&&!document.querySelector('dialog[open]'))show()});
@@ -240,11 +240,11 @@ $('pr').onclick=()=>busy($('pr'),'s4',async()=>{
   const D=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,got={},files=[],miss=[];
   for(let i=1;i<=D.numPages;i++){
     say('s4',`${i}/${D.numPages}쪽을 올리는 중입니다. 화면을 닫지 말아 주세요.`);
-    const p=await D.getPage(i),T=(await p.getTextContent()).items.map(x=>x.str).join(' ').replace(/\s+/g,' '),air=dateOf(T);if(!air){miss.push(i);continue}
+    const p=await D.getPage(i),I=(await p.getTextContent()).items,T=I.map(x=>x.str).join(' ').replace(/\s+/g,' '),ttl=I.filter(x=>x.str.trim()&&Math.abs(x.transform[3])>13.5&&Math.abs(x.transform[3])<17).map(x=>x.str).join(' ').replace(/\s+/g,' ').trim().slice(0,80),air=dateOf(T);if(!air){miss.push(i);continue}
     const v0=p.getViewport({scale:1}),v=p.getViewport({scale:975/v0.width}),c=el('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;
     const trim=Math.abs(v0.width-334.5)<3&&Math.abs(v0.height-474)<3,o=el('canvas');o.width=c.width*(trim?.86:1);o.height=c.height*(trim?.9:1);const g=o.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,o.width,o.height);g.drawImage(c,trim?-c.width*.07:0,trim?-c.height*.05:0);
     const q=T.match(/([가-힣]+[1-3]?[가-힣]*\s\d+:[\d:,;\-–\s]*\d)\s*[월화수목금토주]\s*(?:요\s*)?일\s*[|┃│]?\s*\d{1,2}\s*월/),x=await upPic(await jpg(o));
-    files.push(x);got[air]={f:x.f,type:x.type,text:q?q[1].trim():''};c.width=o.width=0;
+    files.push(x);got[air]={f:x.f,type:x.type,title:ttl,text:q?q[1].trim():''};c.width=o.width=0;
   }
   let tx=0;if(files.length){say('s4','저장 중입니다.');await commit(d=>{tx=0;Object.assign(d.pages,got);for(const r of d.rows)if(r.text==='미정'&&got[r.air]?.text){r.text=got[r.air].text;tx++}},'묵상지 추가',files)}
   $('pf').value='';show();say('s4',`${files.length}일 치 묵상지를 넣었습니다.`+(tx?` 미정이던 본문 ${tx}건도 채웠습니다.`:'')+(miss.length?` 날짜를 찾지 못한 쪽: ${miss.join(', ')}.`:'')+(files.length?' 다른 분들은 새로 고치면 바로 보입니다.':''))});
@@ -282,7 +282,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.7.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.8.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};

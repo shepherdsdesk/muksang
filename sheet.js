@@ -7,7 +7,7 @@ const md=s=>{const m=/(\d{1,2})\s*(?:월|\/)\s*(\d{1,2})/.exec(s||'');return m&&
 const tm=s=>{const m=/(\d{1,2}):(\d\d)\s*[~\-–]\s*(\d{1,2}):(\d\d)/.exec(s||'');return m?`${m[1].padStart(2,'0')}:${m[2]} ~ ${m[3].padStart(2,'0')}:${m[4]}`:''};
 const one=s=>String(s??'').replace(/\s+/g,' ').trim();
 let cfg=null;
-async function setup(dec){if(cfg)return cfg;const r=await fetch(HOME+'d/base.bin?v=2');if(!r.ok)throw Error('base '+r.status);return cfg=JSON.parse(new TextDecoder().decode(await dec(await r.arrayBuffer())))}
+async function setup(dec){if(cfg)return cfg;const r=await fetch(HOME+'d/base.bin?v=3');if(!r.ok)throw Error('base '+r.status);return cfg=JSON.parse(new TextDecoder().decode(await dec(await r.arrayBuffer())))}
 function parse(t){ // 칸 순서가 바뀌어도 제목 줄을 보고 찾습니다
   const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));if(j.status!=='ok'&&!j.table)throw Error('sheet '+j.status);
   const L=j.table.rows.map(r=>(r.c||[]).map(c=>one(c?(c.f??c.v):''))),lab=(j.table.cols||[]).map(c=>one(c.label));
@@ -34,5 +34,5 @@ function diff(s,base){ // 앞으로 찍을 일정 가운데 기준과 달라졌�
   for(const r of s.open){const o=B.get(r.air);if(o?.film>=d)out.push({r,c:[['촬영',[o.film,o.time],null]]})} // 정해졌던 촬영일이 지워진 것만
   return out.sort((a,b)=>((a.r.film||'0')+a.r.time).localeCompare((b.r.film||'0')+b.r.time))}
 const T=n=>cfg?.title?.[n]??''; // 목사, 전도사. 모르면 빈칸
-return{today:td,hm,sheet:()=>cfg?`https://docs.google.com/spreadsheets/d/${cfg.id}/edit#gid=${cfg.gid}`:'',setup,read,cached,mix,diff,call:n=>n+' '+T(n)+'님',role:T,get base(){return cfg?.rows||[]}}
+return{today:td,hm,page:a=>cfg?.pt?.[a]||'',sheet:()=>cfg?`https://docs.google.com/spreadsheets/d/${cfg.id}/edit#gid=${cfg.gid}`:'',setup,read,cached,mix,diff,call:n=>n+' '+T(n)+'님',role:T,get base(){return cfg?.rows||[]}}
 })();
