@@ -282,7 +282,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.8.0',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.8.1',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -450,6 +450,15 @@ $('sl').onsubmit=e=>{e.preventDefault();const k=$('si2').value.match(/#([0-9a-f]
   if(V){const say=t=>document.body.replaceChildren(el('p',t));if(!DB.pages[V])return say('이 날의 묵상지가 아직 없습니다.');return picUrl(V).then(u=>{const i=el('img');i.src=u;i.alt='오늘의 양식 묵상지';i.style.cssText='display:block;width:100%';document.body.replaceChildren(i)}).catch(()=>say('묵상지를 불러오지 못했습니다.'))}
   try{await MKS.setup(dec);SH=MKS.cached()}catch(e){console.error(e)}use(DB);
   try{st.name=JSON.parse(ls.get('muksang-v2'))?.name||null}catch{}ls.set('muksang-m',null);
-  show();$('dt').hidden=false;ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});watch()})();
+  show();$('dt').hidden=false;
+  // Only an already-authorized reader can generate the private integrated link.
+  const integrated=new URL('/shepherds-desk/dawn-scheduler/',location.origin);
+  integrated.hash='muksang='+k;
+  const copyIntegrated=el('button','교역자용 통합 링크 복사');copyIntegrated.type='button';
+  copyIntegrated.onclick=async()=>{try{await navigator.clipboard.writeText(integrated.href);bar('통합 링크를 복사했습니다.',['교역자에게만 공유해 주세요. 이 링크로 새벽기도와 매일의 묵상을 모두 열 수 있습니다.'],[['확인',shut]])}catch{window.prompt('교역자에게만 공유할 통합 링크를 복사해 주세요.',integrated.href)}};
+  $('cm').after(copyIntegrated);
+  const dawnLink=document.querySelector('#dw footer a');
+  if(dawnLink)dawnLink.href=integrated.href;
+  ls.set('muksang-t',null);if(old)$('msg').textContent='서버가 잠시 응답하지 않아 최근에 보관한 일정을 보여 드립니다. 잠시 뒤 새로 고쳐 주세요.';if(sc)rpc('mk_setup',{p_code:sc,p_new:''}).then(r=>{if(r.short){setup=sc;ask('')}}).catch(()=>{});watch()})();
 addEventListener('hashchange',()=>location.reload());
 }
