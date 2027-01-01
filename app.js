@@ -281,8 +281,8 @@ const dawnHide=()=>{$('dw').hidden=true;$('dt').hidden=false;delete $('ds').data
 $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').dataset.on=1;dawnDraw()};for(const[i,n]of[['dp',-1],['dn',1]])$(i).onclick=()=>{dy+=n;dawnShow()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
-/* 설치: 아이폰과 맥 사파리는 지금 주소(열쇠 포함)로 설치되도록 manifest를 달지 않습니다. 저장 공간이 브라우저와 따로라서입니다. */
-const VER='1.8.1',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+/* 설치: 일반 열람은 별도 링크 등록 없이 시작합니다. */
+const VER='1.8.2',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
@@ -438,24 +438,29 @@ $('bb').onclick=()=>busy($('bb'),'bs',async()=>{if(!SH)return say('bs','시트�
 
 /* 시작 */
 const stop=t=>{for(const e of document.querySelectorAll('.tabs,#q,#pick,#hd,footer,#in'))e.hidden=true;$('sm').textContent=t;$('sl').hidden=false};
-$('sl').onsubmit=e=>{e.preventDefault();const k=$('si2').value.match(/#([0-9a-f]{32})/)?.[1];if(!k)return $('sm').textContent='링크가 맞지 않습니다. 받으신 링크 전체를 복사해 붙여넣어 주세요.';ls.set('muksang-k',k);history.replaceState(null,'','#'+k);location.reload()};
+$('sl').onsubmit=e=>{e.preventDefault();location.reload()};
+const validReadKey=k=>/^[0-9a-f]{32}$/.test(k||'');
+async function readPublicKey(){
+  try{const r=await fetch('/muksang/public-read.json',{cache:'no-store'});if(r.ok){const j=await r.json();if(validReadKey(j.key))return j.key}}catch(e){console.warn('공개 열람 연결',e)}
+  return '';
+}
 (async()=>{
-  let old=false;const[h,sc]=location.hash.slice(1).split('.'),k=/^[0-9a-f]{32}$/.test(h)?h:ls.get('muksang-k');if(!k)return stop('받으신 링크 전체를 눌러 열어 주세요.');
+  let old=false;const[h,sc]=location.hash.slice(1).split('.');const k=await readPublicKey()||(validReadKey(h)?h:ls.get('muksang-k'));
+  if(!validReadKey(k))return stop('촬영표에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.');
   try{KEY=await crypto.subtle.importKey('raw',hex(k),'AES-GCM',false,['encrypt','decrypt']);
     try{const x=await latest(8000);DB=x.d;rev=x.rev}catch(e){if(e?.name==='OperationError')throw e;console.error(e);DB=await saved();old=true}
     to0=await dec(un64(TO0)).then(b=>new TextDecoder().decode(b)).catch(()=>'');
-    ls.set('muksang-k',k);if(h!==k||sc)history.replaceState(null,'','#'+k)}
+    ls.set('muksang-k',k);if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
   catch(e){console.error(e);if(e?.name==='OperationError'){ls.set('muksang-k',null);return stop('링크가 맞지 않습니다. 받으신 링크 전체를 다시 눌러 주세요.')}return stop('일정을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.')}
   const V=new URLSearchParams(location.search).get('v'); // 렉시오 안에서 묵상지 한 장만 볼 때
   if(V){const say=t=>document.body.replaceChildren(el('p',t));if(!DB.pages[V])return say('이 날의 묵상지가 아직 없습니다.');return picUrl(V).then(u=>{const i=el('img');i.src=u;i.alt='오늘의 양식 묵상지';i.style.cssText='display:block;width:100%';document.body.replaceChildren(i)}).catch(()=>say('묵상지를 불러오지 못했습니다.'))}
   try{await MKS.setup(dec);SH=MKS.cached()}catch(e){console.error(e)}use(DB);
   try{st.name=JSON.parse(ls.get('muksang-v2'))?.name||null}catch{}ls.set('muksang-m',null);
   show();$('dt').hidden=false;
-  // Only an already-authorized reader can generate the private integrated link.
+  // The schedule can now open without a secret in the URL.
   const integrated=new URL('/shepherds-desk/dawn-scheduler/',location.origin);
-  integrated.hash='muksang='+k;
   const copyIntegrated=el('button','교역자용 통합 링크 복사');copyIntegrated.type='button';
-  copyIntegrated.onclick=async()=>{try{await navigator.clipboard.writeText(integrated.href);bar('통합 링크를 복사했습니다.',['교역자에게만 공유해 주세요. 이 링크로 새벽기도와 매일의 묵상을 모두 열 수 있습니다.'],[['확인',shut]])}catch{window.prompt('교역자에게만 공유할 통합 링크를 복사해 주세요.',integrated.href)}};
+  copyIntegrated.onclick=async()=>{try{await navigator.clipboard.writeText(integrated.href);bar('통합 링크를 복사했습니다.',['교역자에게만 공유해 주세요. 새벽기도와 매일의 묵상을 주소 입력 없이 열 수 있습니다.'],[['확인',shut]])}catch{window.prompt('교역자에게만 공유할 통합 링크를 복사해 주세요.',integrated.href)}};
   $('cm').after(copyIntegrated);
   const dawnLink=document.querySelector('#dw footer a');
   if(dawnLink)dawnLink.href=integrated.href;
