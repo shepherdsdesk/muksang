@@ -64,7 +64,7 @@ $('mb').onclick=async()=>{if(!mf)return $('mm').textContent='원고 파일을 �
 
 /* 원고 쓰기: 같은 주소의 렉시오에 일정을 넘겨 엽니다. 넘기는 내용은 # 뒤에 있어 서버로 가지 않습니다. */
 // 이 기기의 렉시오에 실제로 쓴 글이 있는 원고만 '이어서'로 보여 줍니다
-const drafts=()=>{const o=new Set();try{if(ls.get('sw.mk'))for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('sw.s.'))continue;const s=JSON.parse(localStorage.getItem(k));if(s?.mk&&((s.title||'').trim()!==(s.mk.title||'')||s.blocks?.some(b=>(b.text||'').trim())))o.add(s.mk.air+'|'+s.mk.name)}}catch{}return o};
+const drafts=()=>{const o=new Set();try{for(const k of JSON.parse(ls.get('sw.mkw')||'[]'))o.add(k);if(ls.get('sw.mk'))for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k.startsWith('sw.s.'))continue;const s=JSON.parse(localStorage.getItem(k));if(s?.mk&&((s.title||'').trim()!==(s.mk.title||'')||s.blocks?.some(b=>(b.text||'').trim())))o.add(s.mk.air+'|'+s.mk.name)}}catch{}return o};
 const write=r=>{const o={name:r.name,title:DB.pages[r.air]?.title||MKS.page(r.air),role:MKS.role(r.name),film:r.film,time:r.time,text:r.text==='미정'?'':r.text,air:r.air,to:mto(),k:ls.get('muksang-k')||''},b=btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
   const on=drafts().has(r.air+'|'+r.name);
   const a=el('a',on?'이어서 작성하기':'매일의 묵상 작성하기','wr');a.href='/lexio/app/#mk='+b;a.target='_blank';a.setAttribute('aria-label',`${fmt(r.air)} 송출 ${a.textContent}`);return a};
@@ -282,7 +282,7 @@ $('dt').onclick=dawnShow;$('dx').onclick=dawnHide;$('ds').onchange=()=>{$('ds').
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('dw').hidden&&!document.querySelector('dialog[open]'))dawnHide()});
 
 /* 설치: 일반 열람은 별도 링크 등록 없이 시작합니다. */
-const VER='1.8.2',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
+const VER='1.8.3',UA=navigator.userAgent,IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),MACS=!IOS&&/Macintosh/.test(UA)&&/Safari/.test(UA)&&!/Chrome|Chromium|Edg|Firefox/.test(UA),KKO=/KAKAOTALK/i.test(UA),AND=/Android/.test(UA);
 const APP=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 if(!IOS&&!MACS){const l=el('link');l.rel='manifest';l.href='manifest.json';document.head.append(l)}
 let ev=null;const inst=()=>{$('in').hidden=APP()||top!==self};
